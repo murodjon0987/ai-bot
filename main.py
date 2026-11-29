@@ -483,28 +483,28 @@ async def handle_3x4_photo(message: types.Message, state: FSMContext):
             await message.answer(f"⚠️ {se}", reply_markup=switch_kb)
     except photo_3x4.PhotoValidationError as ve:
         try:
-            await status_msg.edit_text(f"⚠️ {ve}")
+            await status_msg.edit_text(f"⚠️ {ve}\n\nIltimos, boshqa rasm yuboring yoki ⬅️ Orqaga tugmasini bosing.")
         except Exception:
-            await message.answer(f"⚠️ {ve}", reply_markup=get_back_keyboard())
+            await message.answer(f"⚠️ {ve}\n\nIltimos, boshqa rasm yuboring yoki ⬅️ Orqaga tugmasini bosing.", reply_markup=get_back_keyboard())
     except asyncio.TimeoutError:
         logger.warning(f"3x4 timeout user_id={user_id}")
         try:
             await status_msg.edit_text(
-                "Kechirasiz, bu safar chiqmadi. Limitingiz yechilmadi, qayta urinib ko'ring."
+                "⏳ Serverda yuklama yuqori bo'lgani sababli vaqt tugadi. Limitingiz yechilmadi, iltimos qayta yuborib ko'ring."
             )
         except Exception:
             await message.answer(
-                "Kechirasiz, bu safar chiqmadi. Limitingiz yechilmadi, qayta urinib ko'ring."
+                "⏳ Serverda yuklama yuqori bo'lgani sababli vaqt tugadi. Limitingiz yechilmadi, iltimos qayta yuborib ko'ring."
             )
     except Exception as e:
-        logger.error(f"3x4 processing error user_id={user_id}: {type(e).__name__}")
+        logger.exception(f"3x4 processing error user_id={user_id}: {e}")
         try:
             await status_msg.edit_text(
-                "Kechirasiz, bu safar chiqmadi. Limitingiz yechilmadi, qayta urinib ko'ring."
+                f"Kechirasiz, xatolik yuz berdi ({type(e).__name__}). Limitingiz yechilmadi, qayta urinib ko'ring."
             )
         except Exception:
             await message.answer(
-                "Kechirasiz, bu safar chiqmadi. Limitingiz yechilmadi, qayta urinib ko'ring."
+                f"Kechirasiz, xatolik yuz berdi ({type(e).__name__}). Limitingiz yechilmadi, qayta urinib ko'ring."
             )
     finally:
         processing_3x4_users.discard(user_id)
@@ -673,10 +673,20 @@ async def start_web_server():
     logger.info(f"Keep-alive web server {PORT}-portda ishga tushdi.")
 
 
+async def _warmup_models():
+    try:
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, photo_3x4._get_rembg_session)
+        logger.info("Rembg modeli xotiraga yuklandi va tayyor!")
+    except Exception as e:
+        logger.warning(f"Rembg model warmup ogohlantirish: {e}")
+
+
 async def main():
     await db.init_db()
     await sync_bot_metadata()
     asyncio.create_task(cleanup_expired_temp_files())
+    asyncio.create_task(_warmup_models())
     await start_web_server()
     mode = "TEST" if config.USE_TEST_BOT else "PROD"
     logger.info(f"[{mode}] Bot @{config.BOT_USERNAME} polling rejimida ishga tushdi!")

@@ -99,12 +99,12 @@ def _validate_and_process_sync(
         raise PhotoValidationError("Rasmni o'qib bo'lmadi. Iltimos, boshqa rasm yuboring.")
 
     w, h = img.size
-    if max(w, h) > 2200:
-        scale = 2200 / max(w, h)
+    if max(w, h) > 1200:
+        scale = 1200 / max(w, h)
         img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
         w, h = img.size
 
-    if min(w, h) < 200:
+    if min(w, h) < 150:
         raise PhotoValidationError("Rasm o'lchami juda kichik. Sifatliroq rasm yuboring.")
 
     # 2. Yuz aniqlash va sifat tekshiruvlari (OpenCV YuNet)
@@ -112,11 +112,11 @@ def _validate_and_process_sync(
     cv_bgr = cv2.cvtColor(cv_rgb, cv2.COLOR_RGB2BGR)
     gray = cv2.cvtColor(cv_rgb, cv2.COLOR_RGB2GRAY)
 
-    faces = _detect_faces_yunet(cv_bgr, score_threshold=0.72)
+    faces = _detect_faces_yunet(cv_bgr, score_threshold=0.60)
 
     if len(faces) == 0:
         raise PhotoValidationError(
-            "Yuz topilmadi. Iltimos, yuzingiz aniq ko'rinadigan, to'g'ri qaragan rasm yuboring."
+            "Yuz aniqlanmadi. Iltimos, yuzingiz aniq ko'rinadigan, to'g'ri qaragan rasm yuboring."
         )
     if len(faces) > 1:
         raise PhotoValidationError(
@@ -125,7 +125,7 @@ def _validate_and_process_sync(
 
     face = faces[0]
     score = float(face[-1])
-    if score < 0.78:
+    if score < 0.65:
         raise PhotoValidationError(
             "Yuz qisman yopilgan yoki noaniq. To'liq ochiq yuzli rasm yuboring."
         )
@@ -143,7 +143,7 @@ def _validate_and_process_sync(
     eye_y = (ry_eye + ly_eye) / 2.0
     chin_y = fy + fh
     eye_chin_px = chin_y - eye_y
-    if eye_chin_px < config.MIN_EYE_CHIN_PX or fw < w * 0.14:
+    if eye_chin_px < 35 or fw < w * 0.10:
         raise PhotoValidationError(
             "Yuz juda kichik yoki uzoqdan olingan. Yaqinroq tushilgan rasm yuboring."
         )
@@ -152,31 +152,31 @@ def _validate_and_process_sync(
 
     # Qorong'ulik va haddan tashqari yorqinlik tekshiruvi
     face_mean = float(np.mean(face_gray))
-    if face_mean < 45.0 or float(np.mean(gray)) < 40.0:
+    if face_mean < 35.0 or float(np.mean(gray)) < 30.0:
         raise PhotoValidationError(
             "Rasm juda qorong'u. Yorug'roq joyda olingan rasm yuboring."
         )
-    if face_mean > 228.0 or float(np.mean(face_gray > 248)) > 0.45:
+    if face_mean > 238.0 or float(np.mean(face_gray > 250)) > 0.55:
         raise PhotoValidationError(
             "Rasm juda yorqin (oqib ketgan). Me'yoriy yorug'likda olingan rasm yuboring."
         )
 
     # Loyqalik tekshiruvi (Laplacian variance)
     blur_score = float(cv2.Laplacian(face_gray, cv2.CV_64F).var())
-    if blur_score < 28.0:
+    if blur_score < 18.0:
         raise PhotoValidationError("Rasm loyqa. Tiniqroq rasm yuboring.")
 
-    # Bosh qiyshiqligi (roll > 10 deg) va yon burilishi (yaw)
+    # Bosh qiyshiqligi (roll > 18 deg) va yon burilishi (yaw)
     eye_dx = abs(lx - rx)
     if eye_dx > fw * 0.15:
         roll_angle = abs(math.degrees(math.atan2(ly_eye - ry_eye, lx - rx)))
-        if roll_angle > 10.0:
+        if roll_angle > 18.0:
             raise PhotoValidationError(
-                "Bosh qiyshiq turibdi. To'g'ri qarab tushilgan rasm yuboring."
+                "Bosh juda qiyshiq turibdi. To'g'ri qarab tushilgan rasm yuboring."
             )
         mid_eye_x = (rx + lx) / 2.0
         yaw_ratio = abs(nx - mid_eye_x) / eye_dx
-        if yaw_ratio > 0.28:
+        if yaw_ratio > 0.40:
             raise PhotoValidationError(
                 "Bosh yon tomonga burilgan. Kameraga to'g'ri qarab tushilgan rasm yuboring."
             )
