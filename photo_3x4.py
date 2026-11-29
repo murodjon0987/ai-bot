@@ -20,6 +20,11 @@ logger = logging.getLogger(__name__)
 _REMBG_SESSION = None
 _YUNET_PATH = os.path.join(os.path.dirname(__file__), "assets", "face_detection_yunet_2023mar.onnx")
 
+# rembg u2netp modelini repodagi assets/models/ papkadan yuklash uchun
+_MODELS_DIR = os.path.join(os.path.dirname(__file__), "assets", "models")
+if os.path.isdir(_MODELS_DIR):
+    os.environ["U2NET_HOME"] = _MODELS_DIR
+
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "HEIF", "HEIC"}
 
 BG_COLORS = {

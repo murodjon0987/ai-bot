@@ -16,6 +16,11 @@ from aiogram.types import (
     ReplyKeyboardMarkup,
 )
 
+# rembg modeli assets/models dan yuklanishi uchun
+_MODELS_DIR = os.path.join(os.path.dirname(__file__), "assets", "models")
+if os.path.isdir(_MODELS_DIR):
+    os.environ["U2NET_HOME"] = _MODELS_DIR
+
 import config
 import database as db
 import photo_3x4
@@ -424,13 +429,13 @@ async def handle_3x4_photo(message: types.Message, state: FSMContext):
         if mode_3x4 == "suit" and suit_id:
             await asyncio.wait_for(
                 photo_3x4.process_suit_3x4_photo(input_path, single_png, sheet_png, sheet_pdf, suit_id=suit_id, bg_key=bg_key),
-                timeout=90.0,
+                timeout=300.0,
             )
             final_caption = "Kostyum raqamli qo'yilgan. Rasmiy hujjatlar uchun Oddiy 3x4 dan foydalaning."
         else:
             await asyncio.wait_for(
                 photo_3x4.process_3x4_photo(input_path, single_png, sheet_png, sheet_pdf, bg_key=bg_key),
-                timeout=90.0,
+                timeout=300.0,
             )
             final_caption = (
                 "Chop etishga tayyor. Foto-ustaxonada 10x15 sm qog'ozga 100% o'lchamda chop eting. "
@@ -664,9 +669,12 @@ async def start_web_server():
 
 async def _warmup_models():
     try:
+        import time as _t
+        t0 = _t.time()
         loop = asyncio.get_running_loop()
         await loop.run_in_executor(None, photo_3x4._get_rembg_session)
-        logger.info("Rembg modeli xotiraga yuklandi va tayyor!")
+        elapsed = round(_t.time() - t0, 1)
+        logger.info(f"Rembg modeli xotiraga yuklandi va tayyor! ({elapsed}s)")
     except Exception as e:
         logger.warning(f"Rembg model warmup ogohlantirish: {e}")
 
@@ -675,7 +683,8 @@ async def main():
     await db.init_db()
     await sync_bot_metadata()
     asyncio.create_task(cleanup_expired_temp_files())
-    asyncio.create_task(_warmup_models())
+    logger.info("Rembg model warmup boshlanmoqda...")
+    await _warmup_models()
     await start_web_server()
     mode = "TEST" if config.USE_TEST_BOT else "PROD"
     logger.info(f"[{mode}] Bot @{config.BOT_USERNAME} polling rejimida ishga tushdi!")

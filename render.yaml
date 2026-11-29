@@ -2,7 +2,7 @@ services:
   - type: web
     name: jonli-xotira-bot
     runtime: python
-    buildCommand: pip install -r requirements.txt && python -c "import rembg; rembg.new_session('u2netp')"
+    buildCommand: pip install -r requirements.txt
     startCommand: python main.py
     envVars:
       - key: BOT_TOKEN
