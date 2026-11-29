@@ -263,7 +263,7 @@ def register_invite_handlers(dp: Dispatcher, bot, temp_dir: str, main_kb_fn):
         if limits["invite_left"] <= 0:
             await state.clear()
             await message.answer(
-                "Bugungi tekin limit tugadi. Ertaga yana ishlaydi. Hoziroq ko'proq olish uchun 🎁 Limit olish tugmasini bosing.",
+                "Bugungi tekin limit tugadi. Ertaga yana ishlaydi. Hoziroq ko'proq olish uchun 👥 Do'stlarni taklif qilish tugmasini bosing.",
                 reply_markup=main_kb_fn(),
             )
             return

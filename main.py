@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import time
+import urllib.parse
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F, types
 from aiogram.filters import Command, CommandStart, CommandObject
@@ -50,9 +51,8 @@ ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 
 def get_main_keyboard() -> ReplyKeyboardMarkup:
     kb = [
-        [KeyboardButton(text="💌 To'y taklifnomasi")],
-        [KeyboardButton(text="🪪 3x4 hujjat foto")],
-        [KeyboardButton(text="🎁 Limit olish")],
+        [KeyboardButton(text="💌 To'y taklifnomasi"), KeyboardButton(text="🪪 3x4 hujjat foto")],
+        [KeyboardButton(text="👤 Profilim / Balans"), KeyboardButton(text="👥 Do'stlarni taklif qilish")],
     ]
     return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True)
 
@@ -227,12 +227,12 @@ async def cmd_limit(message: types.Message, state: FSMContext):
     if a == 0 and b == 0:
         text = (
             "Bugungi tekin limit tugadi. Ertaga yana ishlaydi. "
-            "Hoziroq ko'proq olish uchun 🎁 Limit olish tugmasini bosing."
+            "Hoziroq ko'proq olish uchun 👥 Do'stlarni taklif qilish tugmasidan foydalaning."
         )
     else:
         text = (
             f"Bugungi qolgan limit: taklifnoma {a}, 3x4 {b}. "
-            "Yangilanish: ertaga 00:00 (Toshkent). 🎁 Limit olish uchun do'stlaringizni taklif qiling."
+            "Yangilanish: ertaga 00:00 (Toshkent). Ko'proq olish uchun 👥 Do'stlarni taklif qilish tugmasidan foydalaning."
         )
     await message.answer(text, reply_markup=get_main_keyboard())
 
@@ -271,7 +271,7 @@ async def _prompt_3x4_photo(target_message: types.Message, state: FSMContext, us
         await state.clear()
         await target_message.answer(
             "Bugungi tekin limit tugadi. Ertaga yana ishlaydi. "
-            "Hoziroq ko'proq olish uchun 🎁 Limit olish tugmasini bosing.",
+            "Hoziroq ko'proq olish uchun 👥 Do'stlarni taklif qilish tugmasidan foydalaning.",
             reply_markup=get_main_keyboard(),
         )
         return
@@ -356,7 +356,7 @@ async def handle_3x4_photo(message: types.Message, state: FSMContext):
         await state.clear()
         await message.answer(
             "Bugungi tekin limit tugadi. Ertaga yana ishlaydi. "
-            "Hoziroq ko'proq olish uchun 🎁 Limit olish tugmasini bosing.",
+            "Hoziroq ko'proq olish uchun 👥 Do'stlarni taklif qilish tugmasini bosing.",
             reply_markup=get_main_keyboard(),
         )
         return
@@ -518,18 +518,84 @@ async def handle_3x4_invalid_input(message: types.Message):
     )
 
 
-@dp.message(F.text == "🎁 Limit olish")
-async def btn_get_limit(message: types.Message, state: FSMContext):
+def build_referral_content(prof: dict) -> tuple[str, InlineKeyboardMarkup]:
+    bot_user = (config.BOT_USERNAME or "fotostudyo_bot").lstrip("@")
+    ref_link = f"https://t.me/{bot_user}?start=ref_{prof['ref_code']}"
+    share_text = (
+        "📸 Tekin Foto Studiya botida to'y taklifnomasi va 3x4 rasmlarni bepul tayyorlang!\n\n"
+        f"👉 Boshlash uchun havola: {ref_link}"
+    )
+    share_url = f"https://t.me/share/url?url={urllib.parse.quote(ref_link)}&text={urllib.parse.quote(share_text)}"
+
+    text = (
+        "👥 <b>Do'stlaringizni taklif qiling va bepul urinishlar oling!</b>\n\n"
+        "Har bir taklif qilgan do'stingiz botga kirib raqamini tasdiqlaganda, "
+        "sizga <b>+2 ta bepul urinish</b> beriladi!\n\n"
+        "🔗 <b>Sizning shaxsiy taklif havolangiz:</b>\n"
+        f"<code>{ref_link}</code>\n\n"
+        f"📊 <b>Hozirgacha taklif qilingan:</b> <b>{prof['referred_friends']} kishi</b>\n\n"
+        "👇 <i>Havolani do'stlaringiz va guruhlarga yuboring:</i>"
+    )
+    ikb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="📲 Do'stlarga ulashish", url=share_url)],
+        ]
+    )
+    return text, ikb
+
+
+def build_profile_content(prof: dict) -> tuple[str, InlineKeyboardMarkup]:
+    raw_phone = (prof.get("phone_number") or "").strip()
+    if raw_phone:
+        phone = raw_phone if raw_phone.startswith("+") else f"+{raw_phone}"
+    else:
+        phone = "Biriktirilmagan"
+
+    text = (
+        "👤 <b>Sizning profilingiz:</b>\n\n"
+        f"🆔 <b>ID:</b> <code>{prof['user_id']}</code>\n"
+        f"📱 <b>Telefon:</b> <code>{phone}</code>\n"
+        f"⚡ <b>Mavjud balansingiz:</b> <b>{prof['total_balance']} ta rasm</b>\n"
+        f"   ├ 💌 Taklifnoma: <b>{prof['invite_left']} ta</b>\n"
+        f"   └ 🪪 3x4 foto: <b>{prof['photo_3x4_left']} ta</b>\n"
+        f"🖼 <b>Ishlov berilgan jami rasmlar:</b> <b>{prof['total_processed']} ta</b>\n"
+        f"👥 <b>Taklif qilgan do'stlaringiz:</b> <b>{prof['referred_friends']} ta</b>\n\n"
+        "💳 <i>Balansni to'ldirish uchun <b>«👥 Do'stlarni taklif qilish»</b> tugmasidan foydalaning.</i>"
+    )
+    ikb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="👥 Do'stlarni taklif qilish", callback_data="show_referral_info")],
+        ]
+    )
+    return text, ikb
+
+
+@dp.message(F.text.in_({"👤 Profilim / Balans", "👤 Profilim", "/profile", "/profil", "/balans", "/balance"}))
+async def btn_profile_balance(message: types.Message, state: FSMContext):
+    await state.clear()
     if not await ensure_phone_verified(message, state):
         return
-    ref_code = await db.get_or_create_ref_code(message.from_user.id)
-    ref_link = f"https://t.me/{config.BOT_USERNAME}?start=ref_{ref_code}"
-    await message.answer(
-        f"🎁 Do'stingiz botga kirib telefon raqamini tasdiqlasa, sizga +1 limit beriladi. "
-        f"Sizning havolangiz: {ref_link}",
-        reply_markup=get_main_keyboard(),
-        disable_web_page_preview=True,
-    )
+    prof = await db.get_user_profile(message.from_user.id)
+    text, ikb = build_profile_content(prof)
+    await message.answer(text, reply_markup=ikb, parse_mode="HTML")
+
+
+@dp.message(F.text.in_({"👥 Do'stlarni taklif qilish", "🎁 Limit olish", "/referral", "/taklif", "/invite", "/share"}))
+async def btn_referral_info(message: types.Message, state: FSMContext):
+    await state.clear()
+    if not await ensure_phone_verified(message, state):
+        return
+    prof = await db.get_user_profile(message.from_user.id)
+    text, ikb = build_referral_content(prof)
+    await message.answer(text, reply_markup=ikb, parse_mode="HTML", disable_web_page_preview=True)
+
+
+@dp.callback_query(F.data == "show_referral_info")
+async def cb_show_referral_info(callback: types.CallbackQuery, state: FSMContext):
+    prof = await db.get_user_profile(callback.from_user.id)
+    text, ikb = build_referral_content(prof)
+    await callback.message.answer(text, reply_markup=ikb, parse_mode="HTML", disable_web_page_preview=True)
+    await callback.answer()
 
 
 # Taklifnoma dvigateli handlerlari
@@ -570,6 +636,8 @@ async def sync_bot_metadata():
     try:
         await bot.set_my_commands([
             BotCommand(command="start", description="Botni boshlash"),
+            BotCommand(command="profile", description="Profilim va balans"),
+            BotCommand(command="referral", description="Do'stlarni taklif qilish"),
             BotCommand(command="help", description="Yordam"),
             BotCommand(command="limit", description="Bugungi tekin limit"),
             BotCommand(command="privacy", description="Maxfiylik siyosati"),

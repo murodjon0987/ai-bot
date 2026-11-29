@@ -340,6 +340,47 @@ async def get_daily_limits(user_id: int) -> dict:
     }
 
 
+async def get_user_profile(user_id: int) -> dict:
+    limits = await get_daily_limits(user_id)
+    ref_code = await get_or_create_ref_code(user_id)
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT phone_number, full_name, username, total_restored FROM users WHERE user_id = ?",
+            (user_id,),
+        ) as cur:
+            u_row = await cur.fetchone()
+        phone = u_row[0] if u_row and u_row[0] else "Biriktirilmagan"
+        total_restored = u_row[3] if u_row and u_row[3] else 0
+
+        async with db.execute(
+            "SELECT COALESCE(SUM(invite_used + photo_3x4_used), 0) FROM usage_daily WHERE user_id = ?",
+            (user_id,),
+        ) as cur_usage:
+            usage_row = await cur_usage.fetchone()
+            usage_sum = usage_row[0] if usage_row else 0
+
+        total_processed = max(total_restored, usage_sum)
+
+        async with db.execute(
+            "SELECT COUNT(*) FROM referrals_v2 WHERE referred_by_user_id = ?",
+            (user_id,),
+        ) as cur_ref:
+            ref_row = await cur_ref.fetchone()
+            ref_count = ref_row[0] if ref_row else 0
+
+    return {
+        "user_id": user_id,
+        "phone_number": phone,
+        "invite_left": limits["invite_left"],
+        "photo_3x4_left": limits["photo_3x4_left"],
+        "total_balance": limits["invite_left"] + limits["photo_3x4_left"],
+        "total_processed": total_processed,
+        "referred_friends": ref_count,
+        "ref_code": ref_code,
+    }
+
+
 async def consume_3x4_limit(user_id: int) -> bool:
     """Faqat natija muvaffaqiyatli yuborilgandan keyin 3x4 limitdan 1 ta yechadi."""
     date_uz = today_tashkent()
@@ -359,6 +400,10 @@ async def consume_3x4_limit(user_id: int) -> bool:
         await db.execute(
             "UPDATE usage_daily SET photo_3x4_used = photo_3x4_used + 1 WHERE user_id = ? AND date_uz = ?",
             (user_id, date_uz),
+        )
+        await db.execute(
+            "UPDATE users SET total_restored = total_restored + 1 WHERE user_id = ?",
+            (user_id,),
         )
         await db.commit()
         return True
@@ -383,6 +428,10 @@ async def consume_invite_limit(user_id: int) -> bool:
         await db.execute(
             "UPDATE usage_daily SET invite_used = invite_used + 1 WHERE user_id = ? AND date_uz = ?",
             (user_id, date_uz),
+        )
+        await db.execute(
+            "UPDATE users SET total_restored = total_restored + 1 WHERE user_id = ?",
+            (user_id,),
         )
         await db.commit()
         return True
