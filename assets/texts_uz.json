@@ -1,0 +1,45 @@
+{
+  "events": {
+    "nikoh": {
+      "label": "Nikoh to'yi",
+      "title": "NIKOH TO'YI TAKLIFNOMASI",
+      "two_names": true,
+      "texts": [
+        "Hurmatli mehmon! Farzandlarimiz {names}ning nikoh to'yiga sizni aziz mehmon sifatida taklif etamiz. Tashrifingizdan xursand bo'lamiz!",
+        "Hayotimizning eng baxtli va unutilmas kunini siz bilan baham ko'rmoqchimiz. {names} nikoh to'yiga sizni chin qalbdan taklif qilamiz!",
+        "Aziz qadrdonimiz! Oilamiz quvonchiga sherik bo'lib, {names}ning visol oqshomida davramizga fayz qo'shishingizni so'raymiz!",
+        "{names}ning nikoh to'yi munosabati bilan yoziladigan to'y dasturxonimizga marhamat!"
+      ]
+    },
+    "fotiha": {
+      "label": "Fotiha to'yi",
+      "title": "FOTIHA TO'YI TAKLIFNOMASI",
+      "two_names": true,
+      "texts": [
+        "Hurmatli mehmon! Farzandlarimiz {names}ning fotiha to'yiga tashrif buyurib, duoingiz bilan xonadonimizga fayz kiritishingizni so'raymiz.",
+        "Ikki qalbning baxtli yo'li boshlanadigan quvonchli kun — {names}ning fotiha to'yiga sizni samimiy taklif etamiz!",
+        "Aziz yaqinlarimiz! {names}ning fotiha marosimi dasturxoniga tashrif buyurishingizdan bag'oyat mamnun bo'lamiz."
+      ]
+    },
+    "sunnat": {
+      "label": "Sunnat to'yi",
+      "title": "SUNNAT TO'YI TAKLIFNOMASI",
+      "two_names": false,
+      "texts": [
+        "Hurmatli mehmon! Shiringina farzandimiz {names}ning sunnat to'yi munosabati bilan yoziladigan dasturxonimizga sizni chin dildan taklif etamiz!",
+        "Xonadonimiz quvonchi — {names}jonning sunnat to'yida aziz mehmonimiz bo'lib, yaxshi tilaklaringiz bilan tabriklashingizni kutib qolamiz!",
+        "Aziz do'stlar va qadrdonlar! {names}ning sunnat to'yi bazmiga marhamat, tashrifingiz biz uchun katta sharaf!"
+      ]
+    },
+    "beshik": {
+      "label": "Beshik to'yi",
+      "title": "BESHIK TO'YI TAKLIFNOMASI",
+      "two_names": false,
+      "texts": [
+        "Hurmatli mehmon! Oilamizning yangi mehmoni — {names}ning beshik to'yi shodiyonasiga sizni samimiy taklif etamiz!",
+        "Quvonchli kunimizda yonimizda bo'lib, jajji {names}ning beshik to'yida ezgu tilaklaringizni bildirishingizdan xursand bo'lamiz.",
+        "Aziz qadrdonlar! Farzandimiz {names}ning beshik to'yi dasturxoniga tashrif buyurishingizni so'raymiz!"
+      ]
+    }
+  }
+}

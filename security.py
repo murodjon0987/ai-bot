@@ -31,7 +31,7 @@ heavy_rate_limiter = RateLimiter(config.RATE_LIMIT_PER_MIN)
 # Oddiy menyu va FSM qadamlari uchun yumshoq anti-spam (daqiqasiga 25 so'rov)
 nav_rate_limiter = RateLimiter(max(25, config.RATE_LIMIT_PER_MIN * 5))
 
-NAV_EXEMPT_TEXTS = {"/start", "/cancel", "⬅️ Orqaga"}
+NAV_EXEMPT_TEXTS = {"/start", "/cancel", "⬅️ Orqaga", "❌ Bekor qilish"}
 
 
 class RateLimitMiddleware(BaseMiddleware):

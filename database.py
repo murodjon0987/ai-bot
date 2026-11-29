@@ -116,6 +116,14 @@ async def init_db():
             )
         """)
 
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS invite_drafts (
+                user_id INTEGER PRIMARY KEY,
+                payload_json TEXT,
+                updated_at INTEGER
+            )
+        """)
+
         await db.commit()
 
 async def get_or_create_user(user_id: int, username: str = None, full_name: str = None, referrer_id: int = None):
@@ -566,3 +574,41 @@ async def complete_referral_if_eligible(user_id: int) -> int | None:
         )
         await db.commit()
         return inviter_id
+
+
+async def save_invite_draft(user_id: int, payload_json: str, now_ts: int | None = None):
+    import time as _t
+    ts = now_ts if now_ts is not None else int(_t.time())
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR REPLACE INTO invite_drafts (user_id, payload_json, updated_at) VALUES (?, ?, ?)",
+            (user_id, payload_json, ts),
+        )
+        await db.commit()
+
+
+async def get_invite_draft(user_id: int, ttl_seconds: int = 86400, now_ts: int | None = None) -> str | None:
+    import time as _t
+    ts = now_ts if now_ts is not None else int(_t.time())
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT payload_json, updated_at FROM invite_drafts WHERE user_id = ?",
+            (user_id,),
+        ) as cur:
+            row = await cur.fetchone()
+        if not row:
+            return None
+        if ts - row[1] > ttl_seconds:
+            await db.execute("DELETE FROM invite_drafts WHERE user_id = ?", (user_id,))
+            await db.commit()
+            return None
+        return row[0]
+
+
+async def purge_expired_drafts(ttl_seconds: int = 86400, now_ts: int | None = None) -> int:
+    import time as _t
+    cutoff = (now_ts if now_ts is not None else int(_t.time())) - ttl_seconds
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("DELETE FROM invite_drafts WHERE updated_at < ?", (cutoff,))
+        await db.commit()
+        return cur.rowcount

@@ -10,3 +10,5 @@ opencv-python-headless==5.1.0.95
 rembg
 onnxruntime
 pillow-heif
+fonttools
+qrcode

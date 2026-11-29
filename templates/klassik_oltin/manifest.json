@@ -1,0 +1,73 @@
+{
+  "id": "klassik_oltin",
+  "nom": "Klassik oltin",
+  "kategoriya": "klassik",
+  "order": 5,
+  "ornament_style": "klassik_oltin",
+  "fonts": {
+    "title": "assets/fonts/CormorantGaramond-Bold.ttf",
+    "body": "assets/fonts/NotoSerif.ttf"
+  },
+  "colors": {
+    "bg": "#FAF6EE",
+    "frame_outer": "#B8860B",
+    "frame_inner": "#D4AF37",
+    "ornament": "#C9A24B",
+    "title": "#6B4F0E",
+    "names": "#1A1A1A",
+    "body": "#262626",
+    "muted": "#525252",
+    "qr_fg": "#1A1A1A",
+    "qr_bg": "#FAF6EE"
+  },
+  "slots": {
+    "story": {
+      "title": {"y": 0.11, "h": 0.05, "w": 0.76, "min_font": 20, "max_font": 34, "max_lines": 2},
+      "parents": {"y": 0.17, "h": 0.05, "w": 0.76, "min_font": 18, "max_font": 28, "max_lines": 2},
+      "names": {"y": 0.23, "h": 0.15, "w": 0.78, "min_font": 34, "max_font": 74, "max_lines": 3},
+      "invite_text": {"y": 0.40, "h": 0.17, "w": 0.76, "min_font": 20, "max_font": 36, "max_lines": 5},
+      "date_block": {"y": 0.59, "h": 0.07, "w": 0.76, "min_font": 22, "max_font": 38, "max_lines": 2},
+      "time_block": {"y": 0.67, "h": 0.05, "w": 0.76, "min_font": 20, "max_font": 32, "max_lines": 2},
+      "venue": {"y": 0.73, "h": 0.05, "w": 0.76, "min_font": 22, "max_font": 34, "max_lines": 2},
+      "address": {"y": 0.78, "h": 0.07, "w": 0.76, "min_font": 18, "max_font": 28, "max_lines": 3},
+      "phone": {"y": 0.86, "h": 0.04, "w": 0.54, "min_font": 18, "max_font": 26, "max_lines": 2},
+      "qr": {"x": 0.72, "y": 0.83, "size": 0.16}
+    },
+    "post": {
+      "title": {"y": 0.09, "h": 0.05, "w": 0.78, "min_font": 18, "max_font": 32, "max_lines": 2},
+      "parents": {"y": 0.15, "h": 0.05, "w": 0.78, "min_font": 16, "max_font": 26, "max_lines": 2},
+      "names": {"y": 0.21, "h": 0.16, "w": 0.80, "min_font": 32, "max_font": 68, "max_lines": 3},
+      "invite_text": {"y": 0.39, "h": 0.19, "w": 0.78, "min_font": 18, "max_font": 32, "max_lines": 5},
+      "date_block": {"y": 0.60, "h": 0.07, "w": 0.78, "min_font": 20, "max_font": 34, "max_lines": 2},
+      "time_block": {"y": 0.68, "h": 0.05, "w": 0.78, "min_font": 18, "max_font": 28, "max_lines": 2},
+      "venue": {"y": 0.74, "h": 0.05, "w": 0.78, "min_font": 20, "max_font": 30, "max_lines": 2},
+      "address": {"y": 0.79, "h": 0.07, "w": 0.76, "min_font": 16, "max_font": 25, "max_lines": 3},
+      "phone": {"y": 0.87, "h": 0.04, "w": 0.54, "min_font": 16, "max_font": 24, "max_lines": 2},
+      "qr": {"x": 0.73, "y": 0.81, "size": 0.16}
+    },
+    "square": {
+      "title": {"y": 0.09, "h": 0.05, "w": 0.78, "min_font": 18, "max_font": 30, "max_lines": 2},
+      "parents": {"y": 0.145, "h": 0.05, "w": 0.78, "min_font": 16, "max_font": 24, "max_lines": 2},
+      "names": {"y": 0.20, "h": 0.16, "w": 0.80, "min_font": 28, "max_font": 62, "max_lines": 3},
+      "invite_text": {"y": 0.38, "h": 0.20, "w": 0.78, "min_font": 17, "max_font": 30, "max_lines": 5},
+      "date_block": {"y": 0.60, "h": 0.07, "w": 0.78, "min_font": 18, "max_font": 30, "max_lines": 2},
+      "time_block": {"y": 0.68, "h": 0.05, "w": 0.78, "min_font": 17, "max_font": 26, "max_lines": 2},
+      "venue": {"y": 0.74, "h": 0.05, "w": 0.78, "min_font": 18, "max_font": 28, "max_lines": 2},
+      "address": {"y": 0.79, "h": 0.07, "w": 0.70, "min_font": 15, "max_font": 23, "max_lines": 3},
+      "phone": {"y": 0.87, "h": 0.04, "w": 0.54, "min_font": 15, "max_font": 22, "max_lines": 2},
+      "qr": {"x": 0.74, "y": 0.79, "size": 0.16}
+    },
+    "a5": {
+      "title": {"y": 0.09, "h": 0.05, "w": 0.78, "min_font": 28, "max_font": 50, "max_lines": 2},
+      "parents": {"y": 0.15, "h": 0.05, "w": 0.78, "min_font": 24, "max_font": 40, "max_lines": 2},
+      "names": {"y": 0.21, "h": 0.16, "w": 0.80, "min_font": 48, "max_font": 108, "max_lines": 3},
+      "invite_text": {"y": 0.39, "h": 0.19, "w": 0.78, "min_font": 28, "max_font": 52, "max_lines": 5},
+      "date_block": {"y": 0.60, "h": 0.07, "w": 0.78, "min_font": 30, "max_font": 54, "max_lines": 2},
+      "time_block": {"y": 0.68, "h": 0.05, "w": 0.78, "min_font": 28, "max_font": 46, "max_lines": 2},
+      "venue": {"y": 0.74, "h": 0.05, "w": 0.78, "min_font": 30, "max_font": 48, "max_lines": 2},
+      "address": {"y": 0.79, "h": 0.07, "w": 0.72, "min_font": 24, "max_font": 40, "max_lines": 3},
+      "phone": {"y": 0.87, "h": 0.04, "w": 0.54, "min_font": 24, "max_font": 38, "max_lines": 2},
+      "qr": {"x": 0.73, "y": 0.80, "size": 0.16}
+    }
+  }
+}
