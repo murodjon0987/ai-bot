@@ -643,19 +643,8 @@ async def sync_bot_metadata():
             BotCommand(command="privacy", description="Maxfiylik siyosati"),
             BotCommand(command="cancel", description="Amalni bekor qilish"),
         ])
-        await bot.set_my_name("Tekin Foto Studiya")
-        await bot.set_my_short_description(
-            "To'y taklifnomasi va 3x4 hujjat foto — tekin, tez, qulay. Ism va sanani yozing, tayyor! 💌"
-        )
-        await bot.set_my_description(
-            "Tekin Foto Studiya — to'y va hujjat uchun tez yordamchi.\n\n"
-            "💌 To'y taklifnomasi: ism, sana va manzilni yozing — chiroyli taklifnoma tayyor "
-            "(Telegram, Instagram va chop uchun)\n"
-            "🪪 3x4 hujjat foto: rasm yuboring — oq fonli, 6 talik chop varag'i tayyor\n\n"
-            "Ro'yxatdan o'tish shart emas. Har kuni tekin limit bor. Boshlash uchun /start bosing."
-        )
     except Exception as e:
-        logger.warning(f"Bot metadata sinxronlashda ogohlantirish: {e}")
+        logger.warning(f"Bot buyruqlarini sinxronlashda ogohlantirish: {e}")
 
 
 async def handle_ping(request):
