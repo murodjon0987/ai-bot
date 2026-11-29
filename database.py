@@ -348,6 +348,75 @@ async def consume_3x4_limit(user_id: int) -> bool:
         return True
 
 
+async def consume_invite_limit(user_id: int) -> bool:
+    """Faqat taklifnoma muvaffaqiyatli yuborilgandan keyin limitdan 1 ta yechadi."""
+    date_uz = today_tashkent()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO usage_daily (user_id, date_uz) VALUES (?, ?)",
+            (user_id, date_uz),
+        )
+        async with db.execute(
+            "SELECT invite_used, bonus_invite FROM usage_daily WHERE user_id = ? AND date_uz = ?",
+            (user_id, date_uz),
+        ) as cur:
+            row = await cur.fetchone()
+        used, bonus = row if row else (0, 0)
+        if used >= config.DAILY_LIMIT_INVITE + bonus:
+            return False
+        await db.execute(
+            "UPDATE usage_daily SET invite_used = invite_used + 1 WHERE user_id = ? AND date_uz = ?",
+            (user_id, date_uz),
+        )
+        await db.commit()
+        return True
+
+
+async def create_invitation(user_id: int, template_id: str, payload_json: str, size_type: str) -> int:
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "INSERT INTO invitations (user_id, template_id, payload_json, size_type, edit_count) VALUES (?, ?, ?, ?, 0)",
+            (user_id, template_id, payload_json, size_type),
+        )
+        inv_id = cur.lastrowid
+        await db.commit()
+        return inv_id
+
+
+async def get_invitation(inv_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT id, user_id, template_id, payload_json, size_type, edit_count FROM invitations WHERE id = ?",
+            (inv_id,),
+        ) as cur:
+            row = await cur.fetchone()
+            if not row:
+                return None
+            return {
+                "id": row[0],
+                "user_id": row[1],
+                "template_id": row[2],
+                "payload_json": row[3],
+                "size_type": row[4],
+                "edit_count": row[5],
+            }
+
+
+async def update_invitation(inv_id: int, template_id: str, payload_json: str, size_type: str, increment_edit: bool = True):
+    async with aiosqlite.connect(DB_PATH) as db:
+        if increment_edit:
+            await db.execute(
+                "UPDATE invitations SET template_id = ?, payload_json = ?, size_type = ?, edit_count = edit_count + 1 WHERE id = ?",
+                (template_id, payload_json, size_type, inv_id),
+            )
+        else:
+            await db.execute(
+                "UPDATE invitations SET template_id = ?, payload_json = ?, size_type = ? WHERE id = ?",
+                (template_id, payload_json, size_type, inv_id),
+            )
+        await db.commit()
+
+
 async def get_or_create_ref_code(user_id: int) -> str:
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(

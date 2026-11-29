@@ -19,6 +19,7 @@ import config
 import database as db
 import photo_3x4
 from states import UserStates
+from invite_handlers import register_invite_handlers
 from legacy_handlers import register_legacy_handlers
 
 if not config.BOT_TOKEN:
@@ -160,22 +161,6 @@ async def cmd_stats(message: types.Message):
         f"🎁 Tasdiqlangan referral bonuslar: {stats['total_ref_rewards']}"
     )
     await message.answer(text)
-
-
-@dp.message(F.text == "💌 To'y taklifnomasi")
-async def btn_wedding_invite(message: types.Message):
-    limits = await db.get_daily_limits(message.from_user.id)
-    if limits["invite_left"] <= 0:
-        await message.answer(
-            "Bugungi tekin limit tugadi. Ertaga yana ishlaydi. "
-            "Hoziroq ko'proq olish uchun 🎁 Limit olish tugmasini bosing.",
-            reply_markup=get_main_keyboard(),
-        )
-        return
-    await message.answer(
-        "💌 To'y taklifnomasi bo'limi tayyorlanmoqda (keyingi bosqichda ishga tushadi).",
-        reply_markup=get_main_keyboard(),
-    )
 
 
 async def _prompt_3x4_photo(target_message: types.Message, state: FSMContext, user_id: int):
@@ -372,6 +357,9 @@ async def btn_get_limit(message: types.Message):
         disable_web_page_preview=True,
     )
 
+
+# Taklifnoma dvigateli handlerlari
+register_invite_handlers(dp, bot, TEMP_DIR, get_main_keyboard)
 
 # Eski bo'limlar faqat feature flag yoqilganda ulanadi
 if config.FEATURE_PAYMENTS or config.FEATURE_LEGACY_AI:

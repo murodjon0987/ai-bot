@@ -1,0 +1,110 @@
+{
+  "categories": [
+    {"id": "milliy", "label": "🕌 Milliy"},
+    {"id": "klassik", "label": "🌿 Klassik"},
+    {"id": "zamonaviy", "label": "✨ Zamonaviy"},
+    {"id": "minimal", "label": "🤍 Minimal"}
+  ],
+  "templates": [
+    {
+      "id": "milliy_1",
+      "nom": "Firuza va Oltin Naqsh",
+      "kategoriya": "milliy",
+      "bg_path": "assets/templates/milliy_1.png",
+      "preview_path": "assets/templates/milliy_1.png",
+      "fonts": {
+        "title": "fonts/CormorantGaramond-Bold.ttf",
+        "body": "fonts/NotoSerif.ttf"
+      },
+      "colors": {
+        "names": "#0F766E",
+        "accent": "#B45309",
+        "body": "#1E293B",
+        "muted": "#475569"
+      },
+      "layout": {
+        "header_y": 0.14,
+        "names_y": 0.23,
+        "text_y": 0.41,
+        "details_y": 0.65,
+        "phone_y": 0.85,
+        "max_width_ratio": 0.76
+      }
+    },
+    {
+      "id": "klassik_1",
+      "nom": "Zaytun va Oltin Klassika",
+      "kategoriya": "klassik",
+      "bg_path": "assets/templates/klassik_1.png",
+      "preview_path": "assets/templates/klassik_1.png",
+      "fonts": {
+        "title": "fonts/CormorantGaramond-Bold.ttf",
+        "body": "fonts/NotoSerif.ttf"
+      },
+      "colors": {
+        "names": "#2F4F3E",
+        "accent": "#9A7B3E",
+        "body": "#27272A",
+        "muted": "#52525B"
+      },
+      "layout": {
+        "header_y": 0.14,
+        "names_y": 0.23,
+        "text_y": 0.41,
+        "details_y": 0.65,
+        "phone_y": 0.85,
+        "max_width_ratio": 0.74
+      }
+    },
+    {
+      "id": "zamonaviy_1",
+      "nom": "Tungi Oltin Lyuks",
+      "kategoriya": "zamonaviy",
+      "bg_path": "assets/templates/zamonaviy_1.png",
+      "preview_path": "assets/templates/zamonaviy_1.png",
+      "fonts": {
+        "title": "fonts/NotoSerif.ttf",
+        "body": "fonts/NotoSans.ttf"
+      },
+      "colors": {
+        "names": "#F5B942",
+        "accent": "#FDE68A",
+        "body": "#F8FAFC",
+        "muted": "#CBD5E1"
+      },
+      "layout": {
+        "header_y": 0.14,
+        "names_y": 0.23,
+        "text_y": 0.41,
+        "details_y": 0.65,
+        "phone_y": 0.85,
+        "max_width_ratio": 0.74
+      }
+    },
+    {
+      "id": "minimal_1",
+      "nom": "Oq Minimalist",
+      "kategoriya": "minimal",
+      "bg_path": "assets/templates/minimal_1.png",
+      "preview_path": "assets/templates/minimal_1.png",
+      "fonts": {
+        "title": "fonts/NotoSerif.ttf",
+        "body": "fonts/NotoSans.ttf"
+      },
+      "colors": {
+        "names": "#0F172A",
+        "accent": "#64748B",
+        "body": "#334155",
+        "muted": "#64748B"
+      },
+      "layout": {
+        "header_y": 0.14,
+        "names_y": 0.23,
+        "text_y": 0.41,
+        "details_y": 0.65,
+        "phone_y": 0.85,
+        "max_width_ratio": 0.74
+      }
+    }
+  ]
+}
