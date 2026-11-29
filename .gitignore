@@ -7,3 +7,5 @@ temp_photos/
 *.log
 test_database.db
 *.db
+tests/
+
