@@ -193,152 +193,42 @@ async def _prompt_3x4_photo(target_message: types.Message, state: FSMContext, us
         )
         return
 
-    await state.set_state(UserStates.choosing_3x4_mode)
-    mode_kb = ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text="🪪 Oddiy 3x4 (fon va o'lcham)")],
-            [KeyboardButton(text="👔 Kostyumli foto (ariza, CV, profil uchun)")],
-            [KeyboardButton(text="⬅️ Orqaga")],
-        ],
-        resize_keyboard=True,
-    )
-    await target_message.answer("Qaysi rejim kerak? Tanlang:", reply_markup=mode_kb)
-
-
-@dp.message(UserStates.choosing_3x4_mode, F.text)
-async def handle_3x4_mode_pick(message: types.Message, state: FSMContext):
-    if message.text == "⬅️ Orqaga":
-        await state.clear()
-        await message.answer("Boshlash uchun pastdagi tugmalardan birini tanlang 👇", reply_markup=get_main_keyboard())
-        return
-    if message.text == "👔 Kostyumli foto (ariza, CV, profil uchun)":
-        await state.update_data(mode_3x4="suit")
-        if await db.has_suit_consent(message.from_user.id):
-            await _ask_suit_gender(message, state)
-        else:
-            await state.set_state(UserStates.choosing_suit_consent)
-            consent_kb = ReplyKeyboardMarkup(
-                keyboard=[
-                    [KeyboardButton(text="✅ Tushundim")],
-                    [KeyboardButton(text="⬅️ Orqaga")],
-                ],
-                resize_keyboard=True,
-            )
-            await message.answer(
-                "Bu rejimda kiyim tayyor kostyum bilan almashtiriladi. Bunday rasm pasport, ID-karta, "
-                "viza kabi rasmiy hujjatlarga qabul qilinmasligi mumkin. Faqat ariza, CV, profil va "
-                "shunga o'xshash maqsadlar uchun foydalaning.",
-                reply_markup=consent_kb,
-            )
-        return
-    if message.text != "🪪 Oddiy 3x4 (fon va o'lcham)":
-        await message.answer("Iltimos, pastdagi tugmalardan birini tanlang.")
-        return
-
     await state.update_data(mode_3x4="simple", suit_id="")
-    await _ask_3x4_bg(message, state)
-
-
-async def _ask_suit_gender(message: types.Message, state: FSMContext):
-    await state.set_state(UserStates.choosing_suit_gender)
-    g_kb = ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text="Erkaklar kiyimi"), KeyboardButton(text="Ayollar kiyimi")],
-            [KeyboardButton(text="⬅️ Orqaga")],
-        ],
-        resize_keyboard=True,
-    )
-    await message.answer("Kiyim turini tanlang:", reply_markup=g_kb)
+    await _ask_3x4_bg(target_message, state)
 
 
 async def _ask_3x4_bg(message: types.Message, state: FSMContext):
     await state.set_state(UserStates.choosing_3x4_bg)
     bg_kb = ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="Oq"), KeyboardButton(text="Och kulrang"), KeyboardButton(text="Och ko'k")],
+            [KeyboardButton(text="⬜️ Oq"), KeyboardButton(text="🟦 Ko'k"), KeyboardButton(text="🟨 Sariq")],
             [KeyboardButton(text="⬅️ Orqaga")],
         ],
         resize_keyboard=True,
     )
-    await message.answer("Fon rangini tanlang:", reply_markup=bg_kb)
-
-
-@dp.message(UserStates.choosing_suit_consent, F.text)
-async def handle_suit_consent(message: types.Message, state: FSMContext):
-    if message.text == "⬅️ Orqaga":
-        await _prompt_3x4_photo(message, state, message.from_user.id)
-        return
-    if message.text == "✅ Tushundim":
-        await db.save_suit_consent(message.from_user.id)
-        await _ask_suit_gender(message, state)
-        return
-    await message.answer("Davom etish uchun «✅ Tushundim» yoki «⬅️ Orqaga» tugmasini bosing.")
-
-
-@dp.message(UserStates.choosing_suit_gender, F.text)
-async def handle_suit_gender(message: types.Message, state: FSMContext):
-    if message.text == "⬅️ Orqaga":
-        await _prompt_3x4_photo(message, state, message.from_user.id)
-        return
-    g_map = {"Erkaklar kiyimi": "men", "Ayollar kiyimi": "women"}
-    gender = g_map.get(message.text.strip())
-    if not gender:
-        await message.answer("Iltimos, «Erkaklar kiyimi» yoki «Ayollar kiyimi» ni tanlang.")
-        return
-
-    suits = photo_3x4.load_ready_suits(gender)
-    if not suits:
-        await message.answer(
-            "Bu bo'lim uchun kiyim assetlari hali yuklanmagan. Oddiy 3x4 rejimidan foydalanishingiz mumkin.",
-        )
-        return
-
-    await state.set_state(UserStates.choosing_suit_item)
-    kb_rows = []
-    for s in suits:
-        prev = os.path.join(os.path.dirname(__file__), s.get("preview", s["path"]))
-        if os.path.exists(prev):
-            await message.answer_photo(photo=FSInputFile(prev), caption=s["name"])
-        kb_rows.append([InlineKeyboardButton(text=s["name"], callback_data=f"suit_pick:{s['id']}")])
-    await message.answer("Kiyim variantini tanlang:", reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows))
-
-
-@dp.callback_query(UserStates.choosing_suit_item, F.data.startswith("suit_pick:"))
-async def cb_pick_suit(callback: types.CallbackQuery, state: FSMContext):
-    await callback.answer()
-    suit_id = callback.data.split(":")[1]
-    await state.update_data(suit_id=suit_id)
-    await _ask_3x4_bg(callback.message, state)
-
-
-@dp.message(UserStates.choosing_suit_item, F.text == "⬅️ Orqaga")
-async def handle_suit_item_back(message: types.Message, state: FSMContext):
-    await _ask_suit_gender(message, state)
-
-
-@dp.callback_query(F.data == "switch_simple_3x4")
-async def cb_switch_simple_3x4(callback: types.CallbackQuery, state: FSMContext):
-    await callback.answer()
-    await state.update_data(mode_3x4="simple", suit_id="")
-    await _ask_3x4_bg(callback.message, state)
+    await message.answer("Orqa fon rangini tanlang:", reply_markup=bg_kb)
 
 
 @dp.message(UserStates.choosing_3x4_bg, F.text)
 async def handle_3x4_bg_pick(message: types.Message, state: FSMContext):
     if message.text == "⬅️ Orqaga":
-        await _prompt_3x4_photo(message, state, message.from_user.id)
+        await state.clear()
+        await message.answer("Boshlash uchun pastdagi tugmalardan birini tanlang 👇", reply_markup=get_main_keyboard())
         return
-    bg_map = {"Oq": "white", "Och kulrang": "gray", "Och ko'k": "blue"}
+    bg_map = {
+        "⬜️ Oq": "white", "Oq": "white",
+        "🟦 Ko'k": "blue", "Ko'k": "blue",
+        "🟨 Sariq": "yellow", "Sariq": "yellow",
+    }
     bg_key = bg_map.get(message.text.strip())
     if not bg_key:
-        await message.answer("Iltimos, fon rangini tugmalardan tanlang: Oq, Och kulrang yoki Och ko'k.")
+        await message.answer("Iltimos, orqa fon rangini tugmalardan tanlang: ⬜️ Oq, 🟦 Ko'k yoki 🟨 Sariq.")
         return
     await state.update_data(bg_key=bg_key)
     await state.set_state(UserStates.waiting_for_3x4_photo)
     await message.answer(
         "Yuzingiz aniq ko'rinadigan, to'g'ri qaragan, yorug' joyda olingan rasm yuboring. "
-        "Quloqchin, ko'zoynak va bosh kiyimsiz bo'lsa yaxshi (topshiriladigan joy talab qilishi mumkin). "
-        "Fayl sifatida yuborsangiz sifat yuqori bo'ladi.",
+        "Quloqchin, ko'zoynak va bosh kiyimsiz bo'lsa yaxshi. Fayl sifatida yuborsangiz sifat yuqori bo'ladi.",
         reply_markup=get_back_keyboard(),
     )
 
@@ -469,7 +359,7 @@ async def handle_3x4_photo(message: types.Message, state: FSMContext):
         )
         await message.answer_photo(
             photo=FSInputFile(sheet_png),
-            caption="📄 6 talik 10×15 sm varaq (PNG)",
+            caption="📄 9 talik 10×15 sm varaq (PNG)",
         )
         await message.answer_document(
             document=FSInputFile(sheet_pdf, filename="3x4_10x15_chop.pdf"),

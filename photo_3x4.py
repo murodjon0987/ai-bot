@@ -24,8 +24,8 @@ ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "HEIF", "HEIC"}
 
 BG_COLORS = {
     "white": ("Oq", (255, 255, 255)),
-    "gray": ("Och kulrang", (229, 231, 235)),
-    "blue": ("Och ko'k", (219, 234, 254)),
+    "blue": ("Ko'k", (74, 144, 217)),
+    "yellow": ("Sariq", (229, 160, 29)),
 }
 
 
@@ -197,12 +197,16 @@ def _validate_and_process_sync(
     single = render_2x.resize((354, 472), Image.Resampling.LANCZOS)
     single.save(single_png_path, "PNG", dpi=(300, 300))
 
-    # 5. 6 talik 10x15 sm varaq (1181 x 1772 px @ 300 dpi): 2 ustun x 3 qator
+    # 5. 9 talik 10x15 sm varaq (1181 x 1772 px @ 300 dpi): 3 ustun x 3 qator
     sheet_w, sheet_h = 1181, 1772
     sheet = Image.new("RGB", (sheet_w, sheet_h), (255, 255, 255))
-    tile = ImageOps.expand(single, border=2, fill="#cbd5e1").resize((354, 472), Image.Resampling.LANCZOS)
-    for ry in [92, 650, 1208]:
-        for cx in [157, 670]:
+    tile_w, tile_h = 340, 453
+    tile = single.resize((tile_w, tile_h), Image.Resampling.LANCZOS)
+    tile = ImageOps.expand(tile, border=2, fill="#94a3b8").resize((tile_w, tile_h), Image.Resampling.LANCZOS)
+    cols_x = [50, 420, 790]
+    rows_y = [110, 658, 1206]
+    for ry in rows_y:
+        for cx in cols_x:
             sheet.paste(tile, (cx, ry))
 
     sheet.save(sheet_png_path, "PNG", dpi=(300, 300))
