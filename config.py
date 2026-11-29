@@ -59,7 +59,7 @@ try:
     HEAD_RATIO = float(os.getenv("HEAD_RATIO", "0.72"))
 except ValueError:
     HEAD_RATIO = 0.72
-MIN_EYE_CHIN_PX = _int_env("MIN_EYE_CHIN_PX", 160)
+MIN_EYE_CHIN_PX = _int_env("MIN_EYE_CHIN_PX", 55)
 
 # Admin IDs
 _raw_admins = os.getenv("ADMIN_IDS", "")

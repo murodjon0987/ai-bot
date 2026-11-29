@@ -143,7 +143,7 @@ def _validate_and_process_sync(
     eye_y = (ry_eye + ly_eye) / 2.0
     chin_y = fy + fh
     eye_chin_px = chin_y - eye_y
-    if eye_chin_px < config.MIN_EYE_CHIN_PX:
+    if eye_chin_px < config.MIN_EYE_CHIN_PX or fw < w * 0.14:
         raise PhotoValidationError(
             "Yuz juda kichik yoki uzoqdan olingan. Yaqinroq tushilgan rasm yuboring."
         )
@@ -324,7 +324,7 @@ def _compose_suit_sync(
     fh = min(fh, h - fy)
     rx, ry_eye, lx, ly_eye, nx = float(face[4]), float(face[5]), float(face[6]), float(face[7]), float(face[8])
 
-    if (fy + fh) - (ry_eye + ly_eye) / 2.0 < config.MIN_EYE_CHIN_PX:
+    if ((fy + fh) - (ry_eye + ly_eye) / 2.0) < config.MIN_EYE_CHIN_PX or fw < w * 0.14:
         raise PhotoValidationError("Yuz juda kichik yoki uzoqdan olingan. Yaqinroq tushilgan rasm yuboring.")
 
     face_gray = gray[fy : fy + fh, fx : fx + fw]
@@ -366,6 +366,33 @@ def _compose_suit_sync(
     neck_roi = alpha_arr[neck_y1:neck_y2, int(fx + fw * 0.25) : int(fx + fw * 0.75)]
     if neck_roi.size == 0 or float(np.mean(neck_roi > 100)) < 0.50:
         raise SuitRejectedError("Bu rasmda kostyum tabiiy chiqmaydi. Oddiy 3x4 qilish yoki boshqa rasm yuboring.")
+
+    # Eski kiyim va tasodifiy chekka dog'larni kesib tashlash:
+    # 1) Faqat eng katta bog'langan komponentni (bosh+tana) qoldirish (chekka dog'lar yo'qoladi)
+    bin_a = (alpha_arr > 40).astype(np.uint8)
+    num_lbl, labels, stats, _ = cv2.connectedComponentsWithStats(bin_a, connectivity=8)
+    if num_lbl > 1:
+        largest_lbl = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+        alpha_arr = np.where(labels == largest_lbl, alpha_arr, 0).astype(np.uint8)
+
+    # 2) Bo'yin chizig'idan pastdagi eski kiyimlarni silliq kesib tashlash (faqat bosh + bo'yin qoladi)
+    cut_y = min(h, fy + fh + max(18, int(fh * 0.26)))
+    fade_h = max(10, int(fh * 0.06))
+    for yy in range(max(0, cut_y - fade_h), h):
+        if yy >= cut_y:
+            alpha_arr[yy, :] = 0
+        else:
+            factor = (cut_y - yy) / float(fade_h)
+            alpha_arr[yy, :] = (alpha_arr[yy, :] * factor).astype(np.uint8)
+
+    # 3) Bo'yin yonlaridagi keng eski yelkalarni ham kesish (faqat yuz+bo'yin enida qoldirish)
+    neck_half_w = int(fw * 0.48)
+    cx_face = int(fx + fw / 2.0)
+    for yy in range(min(h, fy + int(fh * 0.88)), cut_y):
+        alpha_arr[yy, : max(0, cx_face - neck_half_w)] = 0
+        alpha_arr[yy, min(w, cx_face + neck_half_w) :] = 0
+
+    cutout.putalpha(Image.fromarray(alpha_arr))
 
     # 3. Fon + bosh/bo'yin qatlami (chekka halo decontaminate)
     _, bg_rgb = BG_COLORS.get(bg_key, BG_COLORS["white"])
