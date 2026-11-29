@@ -4,6 +4,9 @@ class UserStates(StatesGroup):
     waiting_for_phone = State()
     waiting_for_ai_support = State()
     choosing_3x4_mode = State()
+    choosing_suit_consent = State()
+    choosing_suit_gender = State()
+    choosing_suit_item = State()
     choosing_3x4_bg = State()
     waiting_for_3x4_photo = State()
 

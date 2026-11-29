@@ -124,6 +124,14 @@ async def init_db():
             )
         """)
 
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS user_consents (
+                user_id INTEGER PRIMARY KEY,
+                consent_type TEXT,
+                accepted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
         await db.commit()
 
 async def get_or_create_user(user_id: int, username: str = None, full_name: str = None, referrer_id: int = None):
@@ -612,3 +620,21 @@ async def purge_expired_drafts(ttl_seconds: int = 86400, now_ts: int | None = No
         cur = await db.execute("DELETE FROM invite_drafts WHERE updated_at < ?", (cutoff,))
         await db.commit()
         return cur.rowcount
+
+
+async def has_suit_consent(user_id: int) -> bool:
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT 1 FROM user_consents WHERE user_id = ? AND consent_type = 'suit_3x4'",
+            (user_id,),
+        ) as cur:
+            return (await cur.fetchone()) is not None
+
+
+async def save_suit_consent(user_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR REPLACE INTO user_consents (user_id, consent_type) VALUES (?, 'suit_3x4')",
+            (user_id,),
+        )
+        await db.commit()

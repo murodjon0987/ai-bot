@@ -1,0 +1,21 @@
+{
+  "suits": [
+    {
+      "id": "men_black_tie",
+      "gender": "men",
+      "name": "Qora kostyum (galstukli)",
+      "path": "assets/suits/men_black_tie.png",
+      "preview": "assets/suits/previews/men_black_tie_checker.png",
+      "neck_center_xy": [0.5, 0.14],
+      "ready": true
+    },
+    {"id": "men_black_notie", "gender": "men", "name": "Qora kostyum (galstuksiz)", "path": "assets/suits/men_black_notie.png", "neck_center_xy": [0.5, 0.14], "ready": false},
+    {"id": "men_navy_tie", "gender": "men", "name": "To'q ko'k kostyum (galstukli)", "path": "assets/suits/men_navy_tie.png", "neck_center_xy": [0.5, 0.14], "ready": false},
+    {"id": "men_navy_notie", "gender": "men", "name": "To'q ko'k kostyum (galstuksiz)", "path": "assets/suits/men_navy_notie.png", "neck_center_xy": [0.5, 0.14], "ready": false},
+    {"id": "men_gray_tie", "gender": "men", "name": "Kulrang kostyum (galstukli)", "path": "assets/suits/men_gray_tie.png", "neck_center_xy": [0.5, 0.14], "ready": false},
+    {"id": "men_gray_notie", "gender": "men", "name": "Kulrang kostyum (galstuksiz)", "path": "assets/suits/men_gray_notie.png", "neck_center_xy": [0.5, 0.14], "ready": false},
+    {"id": "women_black", "gender": "women", "name": "Qora blazer + oq bluzka", "path": "assets/suits/women_black.png", "neck_center_xy": [0.5, 0.14], "ready": false},
+    {"id": "women_navy", "gender": "women", "name": "To'q ko'k blazer + oq bluzka", "path": "assets/suits/women_navy.png", "neck_center_xy": [0.5, 0.14], "ready": false},
+    {"id": "women_gray", "gender": "women", "name": "Och kulrang blazer + oq bluzka", "path": "assets/suits/women_gray.png", "neck_center_xy": [0.5, 0.14], "ready": false}
+  ]
+}

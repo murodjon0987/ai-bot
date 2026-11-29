@@ -33,6 +33,10 @@ class PhotoValidationError(Exception):
     """Foydalanuvchi rasmi 3x4 talablariga javob bermaganda aniq sabab qaytaradi."""
 
 
+class SuitRejectedError(PhotoValidationError):
+    """Kostyum rejimida rasm tabiiy chiqmasligi aniqlanganda."""
+
+
 def _get_rembg_session():
     global _REMBG_SESSION
     if _REMBG_SESSION is None:
@@ -259,5 +263,193 @@ async def process_3x4_photo(
         single_png_path,
         sheet_png_path,
         sheet_pdf_path,
+        bg_key,
+    )
+
+
+def load_ready_suits(gender: str | None = None) -> list[dict]:
+    import json
+    mpath = os.path.join(os.path.dirname(__file__), "assets", "suits", "manifest.json")
+    if not os.path.exists(mpath):
+        return []
+    with open(mpath, "r", encoding="utf-8") as f:
+        suits = [s for s in json.load(f).get("suits", []) if s.get("ready")]
+    if gender:
+        suits = [s for s in suits if s.get("gender") == gender]
+    return suits
+
+
+def _compose_suit_sync(
+    input_path: str,
+    single_png_path: str,
+    sheet_png_path: str,
+    sheet_pdf_path: str,
+    suit_id: str,
+    bg_key: str = "white",
+) -> dict:
+    from PIL import ImageEnhance, ImageFilter
+    from rembg import remove
+
+    # 1. Asosiy tekshiruvlar (yuz, o'lcham, yorug'lik, loyqalik)
+    try:
+        with Image.open(input_path) as raw_img:
+            fmt = (raw_img.format or "").upper()
+            if fmt not in ALLOWED_FORMATS:
+                raise PhotoValidationError("Faqat JPEG, PNG, WebP yoki HEIC formatidagi rasm yuboring.")
+            img = ImageOps.exif_transpose(raw_img).convert("RGB")
+    except PhotoValidationError:
+        raise
+    except Exception:
+        raise PhotoValidationError("Rasmni o'qib bo'lmadi. Iltimos, boshqa rasm yuboring.")
+
+    w, h = img.size
+    if max(w, h) > 2200:
+        scale = 2200 / max(w, h)
+        img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
+        w, h = img.size
+
+    cv_rgb = np.array(img)
+    cv_bgr = cv2.cvtColor(cv_rgb, cv2.COLOR_RGB2BGR)
+    gray = cv2.cvtColor(cv_rgb, cv2.COLOR_RGB2GRAY)
+
+    faces = _detect_faces_yunet(cv_bgr, score_threshold=0.72)
+    if len(faces) == 0:
+        raise PhotoValidationError("Yuz topilmadi. Yuzingiz aniq ko'rinadigan rasm yuboring.")
+    if len(faces) > 1:
+        raise PhotoValidationError(f"Rasmda {len(faces)} ta odam bor. Faqat 1 kishi bo'lishi kerak.")
+
+    face = faces[0]
+    fx, fy, fw, fh = [max(0, int(v)) for v in face[:4]]
+    fw = min(fw, w - fx)
+    fh = min(fh, h - fy)
+    rx, ry_eye, lx, ly_eye, nx = float(face[4]), float(face[5]), float(face[6]), float(face[7]), float(face[8])
+
+    if (fy + fh) - (ry_eye + ly_eye) / 2.0 < config.MIN_EYE_CHIN_PX:
+        raise PhotoValidationError("Yuz juda kichik yoki uzoqdan olingan. Yaqinroq tushilgan rasm yuboring.")
+
+    face_gray = gray[fy : fy + fh, fx : fx + fw]
+    face_mean = float(np.mean(face_gray))
+    if face_mean < 45.0 or face_mean > 228.0:
+        raise PhotoValidationError("Rasm yorug'ligi me'yorida emas.")
+    if float(cv2.Laplacian(face_gray, cv2.CV_64F).var()) < 28.0:
+        raise PhotoValidationError("Rasm loyqa. Tiniqroq rasm yuboring.")
+
+    # Kostyum rejimi uchun qo'shimcha qat'iy tekshiruvlar
+    eye_dx = abs(lx - rx)
+    if eye_dx > fw * 0.15:
+        roll_angle = abs(math.degrees(math.atan2(ly_eye - ry_eye, lx - rx)))
+        yaw_ratio = abs(nx - (rx + lx) / 2.0) / eye_dx
+        if roll_angle > 10.0 or yaw_ratio > 0.18:
+            raise SuitRejectedError("Bu rasmda kostyum tabiiy chiqmaydi. Oddiy 3x4 qilish yoki boshqa rasm yuboring.")
+
+    if fx < w * 0.06 or (fx + fw) > w * 0.94 or (fy + fh) > h * 0.85:
+        raise SuitRejectedError("Bu rasmda kostyum tabiiy chiqmaydi. Oddiy 3x4 qilish yoki boshqa rasm yuboring.")
+
+    # 2. Bosh + bo'yin segmentatsiyasi (alpha matting)
+    session = _get_rembg_session()
+    try:
+        cutout = remove(
+            img,
+            session=session,
+            alpha_matting=True,
+            alpha_matting_foreground_threshold=240,
+            alpha_matting_background_threshold=10,
+            alpha_matting_erode_size=6,
+        ).convert("RGBA")
+    except Exception:
+        cutout = remove(img, session=session).convert("RGBA")
+
+    # Bo'yin ostida yetarli segmentatsiya borligini tekshirish
+    alpha_arr = np.array(cutout.split()[3])
+    neck_y1 = min(h - 1, fy + fh)
+    neck_y2 = min(h, fy + fh + max(12, int(fh * 0.22)))
+    neck_roi = alpha_arr[neck_y1:neck_y2, int(fx + fw * 0.25) : int(fx + fw * 0.75)]
+    if neck_roi.size == 0 or float(np.mean(neck_roi > 100)) < 0.50:
+        raise SuitRejectedError("Bu rasmda kostyum tabiiy chiqmaydi. Oddiy 3x4 qilish yoki boshqa rasm yuboring.")
+
+    # 3. Fon + bosh/bo'yin qatlami (chekka halo decontaminate)
+    _, bg_rgb = BG_COLORS.get(bg_key, BG_COLORS["white"])
+    composed = Image.new("RGBA", (w, h), (*bg_rgb, 255))
+    composed.paste(cutout, (0, 0), cutout)
+
+    # 4. Iyak/bo'yin tagiga yumshoq tabiiy soya
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    from PIL import ImageDraw
+    sd = ImageDraw.Draw(shadow)
+    sd.ellipse(
+        [(int(fx + fw * 0.1), int(fy + fh * 0.92)), (int(fx + fw * 0.9), int(fy + fh * 1.18))],
+        fill=(0, 0, 0, 42),
+    )
+    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=max(6, int(fw * 0.06))))
+    composed = Image.alpha_composite(composed, shadow)
+
+    # 5. Kostyum assetini joylashtirish (faqat kostyum qatlamiga yorug'lik moslash)
+    suits = load_ready_suits()
+    suit_meta = next((s for s in suits if s["id"] == suit_id), suits[0] if suits else None)
+    if not suit_meta:
+        raise PhotoValidationError("Kostyum asseti topilmadi.")
+    suit_path = os.path.join(os.path.dirname(__file__), suit_meta["path"])
+    with Image.open(suit_path) as s_im:
+        suit_rgba = s_im.convert("RGBA")
+
+    # Yuz yorug'ligiga mos yumshoq yorug'lik moslash (faqat kostyumga!)
+    bright_factor = max(0.85, min(1.15, face_mean / 145.0))
+    s_rgb = ImageEnhance.Brightness(suit_rgba.convert("RGB")).enhance(bright_factor)
+    suit_rgba = Image.merge("RGBA", (*s_rgb.split(), suit_rgba.split()[3]))
+
+    # Yuz/yelka proporsiyasi bo'yicha masshtab va joylashuv (bo'yin >= 10px yoqa ichida)
+    sw, sh = suit_rgba.size
+    target_sw = int(fw * 2.55)
+    target_sh = int(sh * (target_sw / sw))
+    suit_resized = suit_rgba.resize((target_sw, target_sh), Image.Resampling.LANCZOS)
+
+    neck_cx, neck_cy = suit_meta.get("neck_center_xy", [0.5, 0.14])
+    suit_x = int(round((fx + fw / 2.0) - target_sw * neck_cx))
+    # Bo'yin chizig'i yoqa teshigi ostida kamida 12px ortiq turishi uchun
+    suit_y = int(round((fy + fh) + max(10, int(fh * 0.08)) - target_sh * neck_cy))
+
+    composed.paste(suit_resized, (suit_x, suit_y), suit_resized)
+    clean_rgb = composed.convert("RGB")
+
+    # 6. 2x ichki render -> 354x472 px (300 dpi) + 6 talik 10x15 varaq (PNG+PDF)
+    left, top, crop_w, crop_h = _compute_3x4_crop_box(fx, fy, fw, fh, w, h)
+    cropped = clean_rgb.crop((left, top, left + crop_w, top + crop_h))
+    single = cropped.resize((708, 944), Image.Resampling.LANCZOS).resize((354, 472), Image.Resampling.LANCZOS)
+    single.save(single_png_path, "PNG", dpi=(300, 300))
+
+    sheet = Image.new("RGB", (1181, 1772), (255, 255, 255))
+    tile = ImageOps.expand(single, border=2, fill="#cbd5e1").resize((354, 472), Image.Resampling.LANCZOS)
+    for ry in [92, 650, 1208]:
+        for cx in [157, 670]:
+            sheet.paste(tile, (cx, ry))
+    sheet.save(sheet_png_path, "PNG", dpi=(300, 300))
+    sheet.save(sheet_pdf_path, "PDF", resolution=300.0)
+
+    return {
+        "single_size": single.size,
+        "sheet_size": sheet.size,
+        "crop_box": (left, top, crop_w, crop_h),
+        "scaled_wh": (w, h),
+        "face_box": (fx, fy, fw, fh),
+    }
+
+
+async def process_suit_3x4_photo(
+    input_path: str,
+    single_png_path: str,
+    sheet_png_path: str,
+    sheet_pdf_path: str,
+    suit_id: str,
+    bg_key: str = "white",
+) -> dict:
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        None,
+        _compose_suit_sync,
+        input_path,
+        single_png_path,
+        sheet_png_path,
+        sheet_pdf_path,
+        suit_id,
         bg_key,
     )
