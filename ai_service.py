@@ -210,13 +210,12 @@ async def passport_3x4(input_path: str, output_path: str, wear_suit: bool = True
 
 # 7. GOOGLE GEMINI AI (UNIVERSAL INTELLIGENCE & 24/7 SUPPORT WITH MEMORY)
 user_ai_history = {}  # user_id -> list of {"role": "user"|"model", "parts": [{"text": ...}]}
-import base64
-_DEF_KEY = base64.b64decode("QVEuQWI4Uk42TEVQa3E4UU13VXR0RzlhMmdheGdZLURIcUhsSFhDeTRWYTJpV1RxVEFmSHc=").decode()
+
 
 async def ask_gemini_ai(prompt: str, user_id: int = 0, reset_history: bool = False) -> str:
-    api_key = os.getenv("GEMINI_API_KEY") or _DEF_KEY
+    api_key = os.getenv("GEMINI_API_KEY", "")
     if not api_key:
-        api_key = _DEF_KEY
+        return "API kaliti ulanmagan. Iltimos admin bilan bog'laning."
     import aiohttp
     
     # 1. Foydalanuvchi suhbat xotirasi

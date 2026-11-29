@@ -5,3 +5,5 @@ __pycache__/
 database.db
 temp_photos/
 *.log
+test_database.db
+*.db

@@ -1,7 +1,15 @@
 import aiosqlite
 import os
+import secrets
+from datetime import datetime, timezone, timedelta
+import config
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "database.db")
+DB_PATH = config.DB_PATH
+TASHKENT_TZ = timezone(timedelta(hours=5))
+
+
+def today_tashkent() -> str:
+    return datetime.now(TASHKENT_TZ).strftime("%Y-%m-%d")
 
 async def init_db():
     async with aiosqlite.connect(DB_PATH) as db:
@@ -61,6 +69,51 @@ async def init_db():
             INSERT OR IGNORE INTO settings (key, value) VALUES 
             ('card_number', '8600 0000 0000 0000'),
             ('card_holder', 'XOTIRA AI ADMIN')
+        """)
+
+        # --- YANGI JADVALLAR (Tekin Foto Studiya v2) ---
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS usage_daily (
+                user_id INTEGER,
+                date_uz TEXT,
+                invite_used INTEGER DEFAULT 0,
+                photo_3x4_used INTEGER DEFAULT 0,
+                bonus_invite INTEGER DEFAULT 0,
+                bonus_3x4 INTEGER DEFAULT 0,
+                PRIMARY KEY (user_id, date_uz)
+            )
+        """)
+
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS invitations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                template_id TEXT,
+                payload_json TEXT,
+                size_type TEXT,
+                edit_count INTEGER DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS referrals_v2 (
+                user_id INTEGER PRIMARY KEY,
+                ref_code TEXT UNIQUE,
+                referred_by_user_id INTEGER,
+                first_result_done INTEGER DEFAULT 0,
+                rewarded INTEGER DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS referral_daily_rewards (
+                user_id INTEGER,
+                date_uz TEXT,
+                rewards_count INTEGER DEFAULT 0,
+                PRIMARY KEY (user_id, date_uz)
+            )
         """)
 
         await db.commit()
@@ -243,3 +296,73 @@ async def get_stats():
             "approved_payments_count": pay_row[0] if pay_row else 0,
             "total_income": pay_row[1] if pay_row and pay_row[1] else 0
         }
+
+
+# --- TEKIN FOTO STUDIYA V2: KUNLIK LIMITLAR VA REFERRAL ---
+async def get_daily_limits(user_id: int) -> dict:
+    date_uz = today_tashkent()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO usage_daily (user_id, date_uz) VALUES (?, ?)",
+            (user_id, date_uz),
+        )
+        await db.commit()
+        async with db.execute(
+            "SELECT invite_used, photo_3x4_used, bonus_invite, bonus_3x4 FROM usage_daily WHERE user_id = ? AND date_uz = ?",
+            (user_id, date_uz),
+        ) as cur:
+            row = await cur.fetchone()
+    invite_used, photo_used, bonus_inv, bonus_3x4 = row if row else (0, 0, 0, 0)
+    invite_left = max(0, (config.DAILY_LIMIT_INVITE + bonus_inv) - invite_used)
+    photo_left = max(0, (config.DAILY_LIMIT_3X4 + bonus_3x4) - photo_used)
+    return {
+        "date_uz": date_uz,
+        "invite_left": invite_left,
+        "photo_3x4_left": photo_left,
+        "invite_used": invite_used,
+        "photo_3x4_used": photo_used,
+    }
+
+
+async def get_or_create_ref_code(user_id: int) -> str:
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT ref_code FROM referrals_v2 WHERE user_id = ?", (user_id,)
+        ) as cur:
+            row = await cur.fetchone()
+            if row and row[0]:
+                return row[0]
+
+        for _ in range(10):
+            code = secrets.token_urlsafe(6).replace("-", "A").replace("_", "B")[:8]
+            try:
+                await db.execute(
+                    "INSERT INTO referrals_v2 (user_id, ref_code) VALUES (?, ?)",
+                    (user_id, code),
+                )
+                await db.commit()
+                return code
+            except aiosqlite.IntegrityError:
+                continue
+    return str(user_id)
+
+
+async def get_v2_stats() -> dict:
+    date_uz = today_tashkent()
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute("SELECT COUNT(*) FROM users") as c1:
+            total_users = (await c1.fetchone())[0]
+        async with db.execute(
+            "SELECT COALESCE(SUM(invite_used), 0), COALESCE(SUM(photo_3x4_used), 0) FROM usage_daily WHERE date_uz = ?",
+            (date_uz,),
+        ) as c2:
+            inv_today, p3x4_today = await c2.fetchone()
+        async with db.execute("SELECT COUNT(*) FROM referrals_v2 WHERE rewarded = 1") as c3:
+            total_ref_rewards = (await c3.fetchone())[0]
+    return {
+        "date_uz": date_uz,
+        "total_users": total_users,
+        "invite_today": inv_today,
+        "photo_3x4_today": p3x4_today,
+        "total_ref_rewards": total_ref_rewards,
+    }
