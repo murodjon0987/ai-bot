@@ -250,6 +250,11 @@ def register_invite_handlers(dp: Dispatcher, bot, temp_dir: str, main_kb_fn):
 
     @dp.message(F.text == "💌 To'y taklifnomasi")
     async def btn_wedding_invite(message: types.Message, state: FSMContext):
+        u = await db.get_user(message.from_user.id)
+        if not u or not u.get("phone_number"):
+            from main import ensure_phone_verified
+            await ensure_phone_verified(message, state)
+            return
         if await db.is_global_cap_reached():
             await state.clear()
             await message.answer("Bugungi limit tugadi, ertaga qayting.", reply_markup=main_kb_fn())

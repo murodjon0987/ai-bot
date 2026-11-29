@@ -57,6 +57,28 @@ def get_main_keyboard() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True)
 
 
+def get_contact_keyboard() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text="📱 Telefon raqamni yuborish", request_contact=True)]],
+        resize_keyboard=True,
+        one_time_keyboard=True,
+    )
+
+
+async def ensure_phone_verified(message: types.Message, state: FSMContext) -> bool:
+    user = await db.get_user(message.from_user.id)
+    if not user or not user.get("phone_number"):
+        greeting = format_start_greeting(message.from_user.full_name, message.from_user.first_name)
+        await state.set_state(UserStates.waiting_for_phone)
+        await message.answer(
+            f"{greeting}\n"
+            "Botdan foydalanishni boshlash uchun quyidagi tugmani bosib, telefon raqamingizni tasdiqlang 👇",
+            reply_markup=get_contact_keyboard(),
+        )
+        return False
+    return True
+
+
 def get_back_keyboard() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text="⬅️ Orqaga")]],
@@ -85,6 +107,8 @@ def is_admin(user_id: int) -> bool:
 @dp.message(Command("cancel"))
 async def cmd_cancel(message: types.Message, state: FSMContext):
     await state.clear()
+    if not await ensure_phone_verified(message, state):
+        return
     await message.answer(
         "Bekor qilindi. Boshlash uchun pastdagi tugmalardan birini tanlang 👇",
         reply_markup=get_main_keyboard(),
@@ -98,14 +122,24 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
     username = message.from_user.username
     full_name = message.from_user.full_name
 
-    # Eski DB jadvali bilan moslik uchun foydalanuvchi yaratish (telefon so'ralmaydi)
-    await db.get_or_create_user(user_id, username, full_name, referrer_id=None)
+    user = await db.get_or_create_user(user_id, username, full_name, referrer_id=None)
     await db.get_or_create_ref_code(user_id)
     if command.args and command.args.startswith("ref_"):
         ref_code = command.args.replace("ref_", "", 1).strip()
         await db.register_referral_on_start(user_id, ref_code)
-    limits = await db.get_daily_limits(user_id)
 
+    if not user.get("phone_number"):
+        greeting = format_start_greeting(full_name, message.from_user.first_name)
+        await state.set_state(UserStates.waiting_for_phone)
+        await message.answer(
+            f"{greeting}\n"
+            "Tekin Foto Studiyaga xush kelibsiz! Ro'yxatdan o'tish va botga kirish uchun "
+            "quyidagi tugmani bosib telefon raqamingizni tasdiqlang 👇",
+            reply_markup=get_contact_keyboard(),
+        )
+        return
+
+    limits = await db.get_daily_limits(user_id)
     greeting = format_start_greeting(full_name, message.from_user.first_name)
     text = (
         f"{greeting}\n"
@@ -116,6 +150,52 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
         "👇 Tanlang:"
     )
     await message.answer(text, reply_markup=get_main_keyboard())
+
+
+@dp.message(F.contact)
+async def handle_contact_verify(message: types.Message, state: FSMContext):
+    contact = message.contact
+    user_id = message.from_user.id
+    if contact.user_id and contact.user_id != user_id:
+        await message.answer(
+            "⚠️ Iltimos, faqat o'zingizning telefon raqamingizni tugma orqali yuboring!",
+            reply_markup=get_contact_keyboard(),
+        )
+        return
+
+    phone = contact.phone_number
+    if not phone.startswith("+"):
+        phone = "+" + phone
+
+    await db.update_user_phone(user_id, phone, message.from_user.username, message.from_user.full_name)
+    inviter_id = await db.complete_referral_if_eligible(user_id)
+    if inviter_id:
+        try:
+            await bot.send_message(
+                inviter_id,
+                "🎁 Siz taklif qilgan do'stingiz telefon raqamini tasdiqlab botga qo'shildi! Sizga +1 bepul limit berildi.",
+            )
+        except Exception:
+            pass
+
+    await state.clear()
+    limits = await db.get_daily_limits(user_id)
+    greeting = format_start_greeting(message.from_user.full_name, message.from_user.first_name)
+    await message.answer(
+        f"✅ Raqamingiz tasdiqlandi! {greeting}\n"
+        "Tekin Foto Studiyaga xush kelibsiz!\n\n"
+        f"Bugungi tekin limitingiz: taklifnoma {limits['invite_left']} ta, 3x4 {limits['photo_3x4_left']} ta.\n"
+        "👇 Tanlang:",
+        reply_markup=get_main_keyboard(),
+    )
+
+
+@dp.message(UserStates.waiting_for_phone)
+async def handle_waiting_phone_other(message: types.Message):
+    await message.answer(
+        "📱 Davom etish uchun pastdagi «📱 Telefon raqamni yuborish» tugmasini bosing 👇",
+        reply_markup=get_contact_keyboard(),
+    )
 
 
 @dp.message(Command("help"))
@@ -131,13 +211,16 @@ async def cmd_help(message: types.Message):
 async def cmd_privacy(message: types.Message):
     await message.answer(
         "Rasmlaringiz faqat natijani tayyorlash uchun ishlatiladi va 1 soatdan keyin avtomatik o'chiriladi. "
-        "Telefon raqamingiz so'ralmaydi. Rasmlar AI'ga yuborilmaydi (3x4 qurilmamizda qayta ishlanadi).",
+        "Telefon raqamingiz faqat ro'yxatdan o'tish va soxta akkauntlardan himoya uchun saqlanadi, uchinchi shaxslarga berilmaydi. "
+        "Rasmlar tashqi AI'ga yuborilmaydi (3x4 qurilmamizda qayta ishlanadi).",
         reply_markup=get_main_keyboard(),
     )
 
 
 @dp.message(Command("limit"))
-async def cmd_limit(message: types.Message):
+async def cmd_limit(message: types.Message, state: FSMContext):
+    if not await ensure_phone_verified(message, state):
+        return
     limits = await db.get_daily_limits(message.from_user.id)
     a = limits["invite_left"]
     b = limits["photo_3x4_left"]
@@ -235,6 +318,8 @@ async def handle_3x4_bg_pick(message: types.Message, state: FSMContext):
 
 @dp.message(F.text == "🪪 3x4 hujjat foto")
 async def btn_passport_3x4(message: types.Message, state: FSMContext):
+    if not await ensure_phone_verified(message, state):
+        return
     await _prompt_3x4_photo(message, state, message.from_user.id)
 
 
@@ -434,11 +519,13 @@ async def handle_3x4_invalid_input(message: types.Message):
 
 
 @dp.message(F.text == "🎁 Limit olish")
-async def btn_get_limit(message: types.Message):
+async def btn_get_limit(message: types.Message, state: FSMContext):
+    if not await ensure_phone_verified(message, state):
+        return
     ref_code = await db.get_or_create_ref_code(message.from_user.id)
     ref_link = f"https://t.me/{config.BOT_USERNAME}?start=ref_{ref_code}"
     await message.answer(
-        f"🎁 Do'stingiz botga kirib birinchi natijasini olsa, sizga +1 limit beriladi. "
+        f"🎁 Do'stingiz botga kirib telefon raqamini tasdiqlasa, sizga +1 limit beriladi. "
         f"Sizning havolangiz: {ref_link}",
         reply_markup=get_main_keyboard(),
         disable_web_page_preview=True,
@@ -455,7 +542,9 @@ if config.FEATURE_PAYMENTS or config.FEATURE_LEGACY_AI:
 
 # Xizmat bo'lmagan har qanday xabar (matn/stiker/rasm va h.k.)
 @dp.message()
-async def fallback_message(message: types.Message):
+async def fallback_message(message: types.Message, state: FSMContext):
+    if not await ensure_phone_verified(message, state):
+        return
     await message.answer(
         "Boshlash uchun pastdagi tugmalardan birini tanlang 👇",
         reply_markup=get_main_keyboard(),
