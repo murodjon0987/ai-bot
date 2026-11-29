@@ -324,6 +324,30 @@ async def get_daily_limits(user_id: int) -> dict:
     }
 
 
+async def consume_3x4_limit(user_id: int) -> bool:
+    """Faqat natija muvaffaqiyatli yuborilgandan keyin 3x4 limitdan 1 ta yechadi."""
+    date_uz = today_tashkent()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO usage_daily (user_id, date_uz) VALUES (?, ?)",
+            (user_id, date_uz),
+        )
+        async with db.execute(
+            "SELECT photo_3x4_used, bonus_3x4 FROM usage_daily WHERE user_id = ? AND date_uz = ?",
+            (user_id, date_uz),
+        ) as cur:
+            row = await cur.fetchone()
+        used, bonus = row if row else (0, 0)
+        if used >= config.DAILY_LIMIT_3X4 + bonus:
+            return False
+        await db.execute(
+            "UPDATE usage_daily SET photo_3x4_used = photo_3x4_used + 1 WHERE user_id = ? AND date_uz = ?",
+            (user_id, date_uz),
+        )
+        await db.commit()
+        return True
+
+
 async def get_or_create_ref_code(user_id: int) -> str:
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(

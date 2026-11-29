@@ -8,12 +8,17 @@ from aiogram.filters import Command, CommandStart, CommandObject
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
     BotCommand,
+    FSInputFile,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
     KeyboardButton,
     ReplyKeyboardMarkup,
 )
 
 import config
 import database as db
+import photo_3x4
+from states import UserStates
 from legacy_handlers import register_legacy_handlers
 
 if not config.BOT_TOKEN:
@@ -33,6 +38,10 @@ os.makedirs(TEMP_DIR, exist_ok=True)
 PORT = int(os.getenv("PORT", 8080))
 
 user_pending_photos = {}
+processing_3x4_users: set[int] = set()
+
+MAX_FILE_BYTES = config.MAX_IMAGE_MB * 1024 * 1024
+ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 
 
 def get_main_keyboard() -> ReplyKeyboardMarkup:
@@ -42,6 +51,19 @@ def get_main_keyboard() -> ReplyKeyboardMarkup:
         [KeyboardButton(text="🎁 Limit olish")],
     ]
     return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True)
+
+
+def get_back_keyboard() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text="⬅️ Orqaga")]],
+        resize_keyboard=True,
+    )
+
+
+def get_3x4_retry_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="🔁 Boshqa rasm", callback_data="retry_3x4")]]
+    )
 
 
 def format_start_greeting(full_name: str | None, first_name: str | None) -> str:
@@ -156,19 +178,186 @@ async def btn_wedding_invite(message: types.Message):
     )
 
 
-@dp.message(F.text == "🪪 3x4 hujjat foto")
-async def btn_passport_3x4(message: types.Message):
-    limits = await db.get_daily_limits(message.from_user.id)
+async def _prompt_3x4_photo(target_message: types.Message, state: FSMContext, user_id: int):
+    limits = await db.get_daily_limits(user_id)
     if limits["photo_3x4_left"] <= 0:
+        await state.clear()
+        await target_message.answer(
+            "Bugungi tekin limit tugadi. Ertaga yana ishlaydi. "
+            "Hoziroq ko'proq olish uchun 🎁 Limit olish tugmasini bosing.",
+            reply_markup=get_main_keyboard(),
+        )
+        return
+
+    await state.set_state(UserStates.waiting_for_3x4_photo)
+    await target_message.answer(
+        "Yuzingiz aniq ko'rinadigan, to'g'ri qaragan, yorug' joyda olingan rasm yuboring. "
+        "Quloqchin, ko'zoynak va bosh kiyimsiz bo'lsa yaxshi. Fayl sifatida yuborsangiz sifat yuqori bo'ladi.",
+        reply_markup=get_back_keyboard(),
+    )
+
+
+@dp.message(F.text == "🪪 3x4 hujjat foto")
+async def btn_passport_3x4(message: types.Message, state: FSMContext):
+    await _prompt_3x4_photo(message, state, message.from_user.id)
+
+
+@dp.callback_query(F.data == "retry_3x4")
+async def cb_retry_3x4(callback: types.CallbackQuery, state: FSMContext):
+    await callback.answer()
+    await _prompt_3x4_photo(callback.message, state, callback.from_user.id)
+
+
+@dp.message(UserStates.waiting_for_3x4_photo, F.text == "⬅️ Orqaga")
+async def handle_3x4_back(message: types.Message, state: FSMContext):
+    await state.clear()
+    await message.answer(
+        "Boshlash uchun pastdagi tugmalardan birini tanlang 👇",
+        reply_markup=get_main_keyboard(),
+    )
+
+
+@dp.message(UserStates.waiting_for_3x4_photo, F.photo | F.document)
+async def handle_3x4_photo(message: types.Message, state: FSMContext):
+    user_id = message.from_user.id
+    if user_id in processing_3x4_users:
+        await message.answer("⏳ Oldingi rasmingiz hali ishlanmoqda, iltimos kuting...")
+        return
+
+    limits = await db.get_daily_limits(user_id)
+    if limits["photo_3x4_left"] <= 0:
+        await state.clear()
         await message.answer(
             "Bugungi tekin limit tugadi. Ertaga yana ishlaydi. "
             "Hoziroq ko'proq olish uchun 🎁 Limit olish tugmasini bosing.",
             reply_markup=get_main_keyboard(),
         )
         return
+
+    file_id = None
+    file_size = 0
+    file_ext = ".jpg"
+
+    if message.photo:
+        photo_obj = message.photo[-1]
+        file_id = photo_obj.file_id
+        file_size = photo_obj.file_size or 0
+    elif message.document:
+        doc = message.document
+        file_id = doc.file_id
+        file_size = doc.file_size or 0
+        orig_name = doc.file_name or ""
+        ext_guess = os.path.splitext(orig_name)[1].lower()
+        mime = (doc.mime_type or "").lower()
+        if ext_guess and ext_guess not in ALLOWED_IMAGE_EXTS:
+            await message.answer(
+                "❌ Faqat JPEG, PNG, WebP yoki HEIC formatidagi rasm yuboring.",
+                reply_markup=get_back_keyboard(),
+            )
+            return
+        if mime and not (mime.startswith("image/") or ext_guess in ALLOWED_IMAGE_EXTS):
+            await message.answer(
+                "❌ Faqat JPEG, PNG, WebP yoki HEIC formatidagi rasm yuboring.",
+                reply_markup=get_back_keyboard(),
+            )
+            return
+        if ext_guess in ALLOWED_IMAGE_EXTS:
+            file_ext = ext_guess
+
+    if file_size > MAX_FILE_BYTES:
+        await message.answer(
+            f"❌ Fayl hajmi {config.MAX_IMAGE_MB} MB dan oshmasligi kerak. Kichikroq rasm yuboring.",
+            reply_markup=get_back_keyboard(),
+        )
+        return
+
+    processing_3x4_users.add(user_id)
+    status_msg = await message.answer("⏳ Tekshirilmoqda va 3x4 tayyorlanmoqda...")
+
+    ts = int(time.time() * 1000)
+    input_path = os.path.join(TEMP_DIR, f"in_3x4_{user_id}_{ts}{file_ext}")
+    single_png = os.path.join(TEMP_DIR, f"3x4_{user_id}_{ts}.png")
+    sheet_png = os.path.join(TEMP_DIR, f"3x4_sheet_{user_id}_{ts}.png")
+    sheet_pdf = os.path.join(TEMP_DIR, f"3x4_sheet_{user_id}_{ts}.pdf")
+
+    try:
+        tg_file = await bot.get_file(file_id)
+        if (tg_file.file_size or 0) > MAX_FILE_BYTES:
+            await status_msg.edit_text(
+                f"❌ Fayl hajmi {config.MAX_IMAGE_MB} MB dan oshmasligi kerak."
+            )
+            return
+
+        await bot.download_file(tg_file.file_path, input_path)
+        await asyncio.wait_for(
+            photo_3x4.process_3x4_photo(input_path, single_png, sheet_png, sheet_pdf),
+            timeout=90.0,
+        )
+
+        # Natijani yuborish (avval barchasi yuboriladi, keyin limit yechiladi)
+        await message.answer_document(
+            document=FSInputFile(single_png, filename="3x4_rasm.png"),
+            caption="🪪 3x4 hujjat foto (354×472 px, 300 dpi)",
+        )
+        await message.answer_photo(
+            photo=FSInputFile(sheet_png),
+            caption="📄 6 talik 10×15 sm varaq (PNG)",
+        )
+        await message.answer_document(
+            document=FSInputFile(sheet_pdf, filename="3x4_10x15_chop.pdf"),
+            caption=(
+                "Chop etishga tayyor. Foto-ustaxonada 10x15 sm qog'ozga 100% o'lchamda chop eting. "
+                "Rasmiy hujjat talablariga mosligi kafolatlanmaydi, topshiriladigan joydagi talablarni tekshiring."
+            ),
+            reply_markup=get_3x4_retry_keyboard(),
+        )
+
+        # Faqat muvaffaqiyatli yuborilgandan keyin limit yechiladi
+        await db.consume_3x4_limit(user_id)
+        await state.clear()
+        try:
+            await status_msg.delete()
+        except Exception:
+            pass
+        await message.answer(
+            "Tayyor! Yana rasm kerak bo'lsa pastdagi tugmadan foydalaning 👇",
+            reply_markup=get_main_keyboard(),
+        )
+
+    except photo_3x4.PhotoValidationError as ve:
+        try:
+            await status_msg.edit_text(f"⚠️ {ve}")
+        except Exception:
+            await message.answer(f"⚠️ {ve}", reply_markup=get_back_keyboard())
+    except asyncio.TimeoutError:
+        logger.warning(f"3x4 timeout user_id={user_id}")
+        try:
+            await status_msg.edit_text(
+                "Kechirasiz, bu safar chiqmadi. Limitingiz yechilmadi, qayta urinib ko'ring."
+            )
+        except Exception:
+            await message.answer(
+                "Kechirasiz, bu safar chiqmadi. Limitingiz yechilmadi, qayta urinib ko'ring."
+            )
+    except Exception as e:
+        logger.error(f"3x4 processing error user_id={user_id}: {type(e).__name__}")
+        try:
+            await status_msg.edit_text(
+                "Kechirasiz, bu safar chiqmadi. Limitingiz yechilmadi, qayta urinib ko'ring."
+            )
+        except Exception:
+            await message.answer(
+                "Kechirasiz, bu safar chiqmadi. Limitingiz yechilmadi, qayta urinib ko'ring."
+            )
+    finally:
+        processing_3x4_users.discard(user_id)
+
+
+@dp.message(UserStates.waiting_for_3x4_photo)
+async def handle_3x4_invalid_input(message: types.Message):
     await message.answer(
-        "🪪 3x4 hujjat foto bo'limi tayyorlanmoqda (keyingi bosqichda ishga tushadi).",
-        reply_markup=get_main_keyboard(),
+        "Iltimos, rasm yuboring (JPEG, PNG, WebP yoki HEIC) yoki ⬅️ Orqaga tugmasini bosing.",
+        reply_markup=get_back_keyboard(),
     )
 
 
