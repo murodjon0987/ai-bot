@@ -3,6 +3,8 @@ from aiogram.fsm.state import State, StatesGroup
 class UserStates(StatesGroup):
     waiting_for_phone = State()
     waiting_for_ai_support = State()
+    choosing_3x4_mode = State()
+    choosing_3x4_bg = State()
     waiting_for_3x4_photo = State()
 
 class PaymentStates(StatesGroup):

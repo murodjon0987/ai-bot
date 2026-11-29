@@ -54,6 +54,13 @@ FILE_TTL_SECONDS = _int_env("FILE_TTL_SECONDS", 3600)
 REFERRAL_DAILY_BONUS_CAP = _int_env("REFERRAL_DAILY_BONUS_CAP", 3)
 INVITE_MAX_EDITS = _int_env("INVITE_MAX_EDITS", 5)
 
+# 3x4 Hujjat foto konfiguratsiyasi
+try:
+    HEAD_RATIO = float(os.getenv("HEAD_RATIO", "0.72"))
+except ValueError:
+    HEAD_RATIO = 0.72
+MIN_EYE_CHIN_PX = _int_env("MIN_EYE_CHIN_PX", 160)
+
 # Admin IDs
 _raw_admins = os.getenv("ADMIN_IDS", "")
 ADMIN_IDS: set[int] = set()

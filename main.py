@@ -193,10 +193,61 @@ async def _prompt_3x4_photo(target_message: types.Message, state: FSMContext, us
         )
         return
 
+    await state.set_state(UserStates.choosing_3x4_mode)
+    mode_kb = ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="🪪 Oddiy 3x4 (fon va o'lcham)")],
+            [KeyboardButton(text="👔 Kostyumli foto (ariza, CV, profil uchun)")],
+            [KeyboardButton(text="⬅️ Orqaga")],
+        ],
+        resize_keyboard=True,
+    )
+    await target_message.answer("Qaysi rejim kerak? Tanlang:", reply_markup=mode_kb)
+
+
+@dp.message(UserStates.choosing_3x4_mode, F.text)
+async def handle_3x4_mode_pick(message: types.Message, state: FSMContext):
+    if message.text == "⬅️ Orqaga":
+        await state.clear()
+        await message.answer("Boshlash uchun pastdagi tugmalardan birini tanlang 👇", reply_markup=get_main_keyboard())
+        return
+    if message.text == "👔 Kostyumli foto (ariza, CV, profil uchun)":
+        await message.answer(
+            "👔 Kostyumli foto rejimi Bosqich E da (kiyim assetlari yuklangach) ishga tushadi. "
+            "Hozircha Oddiy 3x4 rejimidan foydalanishingiz mumkin.",
+        )
+        return
+    if message.text != "🪪 Oddiy 3x4 (fon va o'lcham)":
+        await message.answer("Iltimos, pastdagi tugmalardan birini tanlang.")
+        return
+
+    await state.set_state(UserStates.choosing_3x4_bg)
+    bg_kb = ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="Oq"), KeyboardButton(text="Och kulrang"), KeyboardButton(text="Och ko'k")],
+            [KeyboardButton(text="⬅️ Orqaga")],
+        ],
+        resize_keyboard=True,
+    )
+    await message.answer("Fon rangini tanlang:", reply_markup=bg_kb)
+
+
+@dp.message(UserStates.choosing_3x4_bg, F.text)
+async def handle_3x4_bg_pick(message: types.Message, state: FSMContext):
+    if message.text == "⬅️ Orqaga":
+        await _prompt_3x4_photo(message, state, message.from_user.id)
+        return
+    bg_map = {"Oq": "white", "Och kulrang": "gray", "Och ko'k": "blue"}
+    bg_key = bg_map.get(message.text.strip())
+    if not bg_key:
+        await message.answer("Iltimos, fon rangini tugmalardan tanlang: Oq, Och kulrang yoki Och ko'k.")
+        return
+    await state.update_data(bg_key=bg_key)
     await state.set_state(UserStates.waiting_for_3x4_photo)
-    await target_message.answer(
+    await message.answer(
         "Yuzingiz aniq ko'rinadigan, to'g'ri qaragan, yorug' joyda olingan rasm yuboring. "
-        "Quloqchin, ko'zoynak va bosh kiyimsiz bo'lsa yaxshi. Fayl sifatida yuborsangiz sifat yuqori bo'ladi.",
+        "Quloqchin, ko'zoynak va bosh kiyimsiz bo'lsa yaxshi (topshiriladigan joy talab qilishi mumkin). "
+        "Fayl sifatida yuborsangiz sifat yuqori bo'ladi.",
         reply_markup=get_back_keyboard(),
     )
 
@@ -298,9 +349,11 @@ async def handle_3x4_photo(message: types.Message, state: FSMContext):
             )
             return
 
+        data_3x4 = await state.get_data()
+        bg_key = data_3x4.get("bg_key", "white")
         await bot.download_file(tg_file.file_path, input_path)
         await asyncio.wait_for(
-            photo_3x4.process_3x4_photo(input_path, single_png, sheet_png, sheet_pdf),
+            photo_3x4.process_3x4_photo(input_path, single_png, sheet_png, sheet_pdf, bg_key=bg_key),
             timeout=90.0,
         )
 
@@ -317,7 +370,7 @@ async def handle_3x4_photo(message: types.Message, state: FSMContext):
             document=FSInputFile(sheet_pdf, filename="3x4_10x15_chop.pdf"),
             caption=(
                 "Chop etishga tayyor. Foto-ustaxonada 10x15 sm qog'ozga 100% o'lchamda chop eting. "
-                "Rasmiy hujjat talablariga mosligi kafolatlanmaydi, topshiriladigan joydagi talablarni tekshiring."
+                "Rasmiy hujjat talablari idora bo'yicha farq qiladi, topshiriladigan joyni tekshiring."
             ),
             reply_markup=get_3x4_retry_keyboard(),
         )
