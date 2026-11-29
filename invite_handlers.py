@@ -149,15 +149,40 @@ def register_invite_handlers(dp: Dispatcher, bot, temp_dir: str, main_kb_fn):
             )
             if is_new:
                 await db.consume_invite_limit(user_id)
+                inviter_id = await db.complete_referral_if_eligible(user_id)
+                if inviter_id:
+                    try:
+                        await bot.send_message(
+                            inviter_id,
+                            "🎁 Siz taklif qilgan do'stingiz birinchi natijasini oldi! Sizga +1 bepul limit berildi.",
+                        )
+                    except Exception:
+                        pass
             return inv_id
 
         if is_new:
             await db.consume_invite_limit(user_id)
+            inviter_id = await db.complete_referral_if_eligible(user_id)
+            if inviter_id:
+                try:
+                    await bot.send_message(
+                        inviter_id,
+                        "🎁 Siz taklif qilgan do'stingiz birinchi natijasini oldi! Sizga +1 bepul limit berildi.",
+                    )
+                except Exception:
+                    pass
         await target_msg.answer("Tayyor! 👇", reply_markup=main_kb_fn())
         return inv_id
 
     @dp.message(F.text == "💌 To'y taklifnomasi")
     async def btn_wedding_invite(message: types.Message, state: FSMContext):
+        if await db.is_global_cap_reached():
+            await state.clear()
+            await message.answer(
+                "Bugungi limit tugadi, ertaga qayting.",
+                reply_markup=main_kb_fn(),
+            )
+            return
         limits = await db.get_daily_limits(message.from_user.id)
         if limits["invite_left"] <= 0:
             await state.clear()

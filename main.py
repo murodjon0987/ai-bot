@@ -18,6 +18,7 @@ from aiogram.types import (
 import config
 import database as db
 import photo_3x4
+from security import RateLimitMiddleware
 from states import UserStates
 from invite_handlers import register_invite_handlers
 from legacy_handlers import register_legacy_handlers
@@ -33,6 +34,8 @@ logger = logging.getLogger(__name__)
 
 bot = Bot(token=config.BOT_TOKEN)
 dp = Dispatcher()
+dp.message.middleware(RateLimitMiddleware())
+dp.callback_query.middleware(RateLimitMiddleware())
 
 TEMP_DIR = os.path.join(os.path.dirname(__file__), "temp_photos")
 os.makedirs(TEMP_DIR, exist_ok=True)
@@ -98,6 +101,9 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
     # Eski DB jadvali bilan moslik uchun foydalanuvchi yaratish (telefon so'ralmaydi)
     await db.get_or_create_user(user_id, username, full_name, referrer_id=None)
     await db.get_or_create_ref_code(user_id)
+    if command.args and command.args.startswith("ref_"):
+        ref_code = command.args.replace("ref_", "", 1).strip()
+        await db.register_referral_on_start(user_id, ref_code)
     limits = await db.get_daily_limits(user_id)
 
     greeting = format_start_greeting(full_name, message.from_user.first_name)
@@ -153,17 +159,30 @@ async def cmd_stats(message: types.Message):
     if not is_admin(message.from_user.id):
         return
     stats = await db.get_v2_stats()
+    warn = ""
+    if stats["cap_reached"]:
+        warn = "\n\n⚠️ OGOHLANTIRISH: Global kunlik xarajat chegarasi (CAP) to'ldi!"
+    elif stats["global_cap"] > 0 and stats["global_used_today"] >= stats["global_cap"] * 0.8:
+        warn = "\n\n⚠️ OGOHLANTIRISH: Global kunlik chegara 80% dan oshdi!"
     text = (
         f"📊 Statistika ({stats['date_uz']}, Toshkent):\n\n"
         f"👥 Jami foydalanuvchilar: {stats['total_users']}\n"
         f"💌 Bugungi taklifnomalar: {stats['invite_today']}\n"
         f"🪪 Bugungi 3x4 rasmlar: {stats['photo_3x4_today']}\n"
-        f"🎁 Tasdiqlangan referral bonuslar: {stats['total_ref_rewards']}"
+        f"📈 Global kunlik limit: {stats['global_used_today']} / {stats['global_cap']}\n"
+        f"🎁 Tasdiqlangan referral bonuslar: {stats['total_ref_rewards']}{warn}"
     )
     await message.answer(text)
 
 
 async def _prompt_3x4_photo(target_message: types.Message, state: FSMContext, user_id: int):
+    if await db.is_global_cap_reached():
+        await state.clear()
+        await target_message.answer(
+            "Bugungi limit tugadi, ertaga qayting.",
+            reply_markup=get_main_keyboard(),
+        )
+        return
     limits = await db.get_daily_limits(user_id)
     if limits["photo_3x4_left"] <= 0:
         await state.clear()
@@ -299,6 +318,15 @@ async def handle_3x4_photo(message: types.Message, state: FSMContext):
 
         # Faqat muvaffaqiyatli yuborilgandan keyin limit yechiladi
         await db.consume_3x4_limit(user_id)
+        inviter_id = await db.complete_referral_if_eligible(user_id)
+        if inviter_id:
+            try:
+                await bot.send_message(
+                    inviter_id,
+                    "🎁 Siz taklif qilgan do'stingiz birinchi natijasini oldi! Sizga +1 bepul limit berildi.",
+                )
+            except Exception:
+                pass
         await state.clear()
         try:
             await status_msg.delete()

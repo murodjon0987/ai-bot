@@ -452,10 +452,117 @@ async def get_v2_stats() -> dict:
             inv_today, p3x4_today = await c2.fetchone()
         async with db.execute("SELECT COUNT(*) FROM referrals_v2 WHERE rewarded = 1") as c3:
             total_ref_rewards = (await c3.fetchone())[0]
+    global_used = inv_today + p3x4_today
     return {
         "date_uz": date_uz,
         "total_users": total_users,
         "invite_today": inv_today,
         "photo_3x4_today": p3x4_today,
         "total_ref_rewards": total_ref_rewards,
+        "global_used_today": global_used,
+        "global_cap": config.GLOBAL_DAILY_COST_CAP,
+        "cap_reached": global_used >= config.GLOBAL_DAILY_COST_CAP,
     }
+
+
+async def is_global_cap_reached() -> bool:
+    date_uz = today_tashkent()
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT COALESCE(SUM(invite_used + photo_3x4_used), 0) FROM usage_daily WHERE date_uz = ?",
+            (date_uz,),
+        ) as cur:
+            total = (await cur.fetchone())[0]
+    return total >= config.GLOBAL_DAILY_COST_CAP
+
+
+async def register_referral_on_start(user_id: int, ref_code: str) -> bool:
+    """Tasodifiy ref_code orqali taklif qiluvchini bog'laydi (o'z-o'zini bloklaydi, bonus bermaydi)."""
+    if not ref_code:
+        return False
+    await get_or_create_ref_code(user_id)
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT user_id FROM referrals_v2 WHERE ref_code = ?", (ref_code,)
+        ) as cur:
+            inv_row = await cur.fetchone()
+        if not inv_row:
+            return False
+        inviter_id = inv_row[0]
+        if inviter_id == user_id:
+            return False  # O'z-o'zini taklif qilish bloklanadi
+
+        async with db.execute(
+            "SELECT referred_by_user_id, first_result_done FROM referrals_v2 WHERE user_id = ?",
+            (user_id,),
+        ) as cur2:
+            me = await cur2.fetchone()
+        if not me or me[0] is not None or me[1] == 1:
+            return False
+
+        await db.execute(
+            "UPDATE referrals_v2 SET referred_by_user_id = ? WHERE user_id = ?",
+            (inviter_id, user_id),
+        )
+        await db.commit()
+        return True
+
+
+async def complete_referral_if_eligible(user_id: int) -> int | None:
+    """Foydalanuvchi ilk muvaffaqiyatli natijasini olgach chaqiriladi. Bonus berilsa inviter_id qaytaradi."""
+    date_uz = today_tashkent()
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT referred_by_user_id, first_result_done, rewarded FROM referrals_v2 WHERE user_id = ?",
+            (user_id,),
+        ) as cur:
+            row = await cur.fetchone()
+        if not row:
+            return None
+
+        inviter_id, first_done, rewarded = row
+        if first_done == 0:
+            await db.execute(
+                "UPDATE referrals_v2 SET first_result_done = 1 WHERE user_id = ?",
+                (user_id,),
+            )
+
+        if not inviter_id or inviter_id == user_id or rewarded == 1:
+            await db.commit()
+            return None
+
+        await db.execute(
+            "INSERT OR IGNORE INTO referral_daily_rewards (user_id, date_uz, rewards_count) VALUES (?, ?, 0)",
+            (inviter_id, date_uz),
+        )
+        async with db.execute(
+            "SELECT rewards_count FROM referral_daily_rewards WHERE user_id = ? AND date_uz = ?",
+            (inviter_id, date_uz),
+        ) as c_cap:
+            cap_row = await c_cap.fetchone()
+        if cap_row and cap_row[0] >= config.REFERRAL_DAILY_BONUS_CAP:
+            await db.execute(
+                "UPDATE referrals_v2 SET rewarded = 1 WHERE user_id = ?",
+                (user_id,),
+            )
+            await db.commit()
+            return None
+
+        await db.execute(
+            "INSERT OR IGNORE INTO usage_daily (user_id, date_uz) VALUES (?, ?)",
+            (inviter_id, date_uz),
+        )
+        await db.execute(
+            "UPDATE usage_daily SET bonus_invite = bonus_invite + 1, bonus_3x4 = bonus_3x4 + 1 WHERE user_id = ? AND date_uz = ?",
+            (inviter_id, date_uz),
+        )
+        await db.execute(
+            "UPDATE referral_daily_rewards SET rewards_count = rewards_count + 1 WHERE user_id = ? AND date_uz = ?",
+            (inviter_id, date_uz),
+        )
+        await db.execute(
+            "UPDATE referrals_v2 SET rewarded = 1 WHERE user_id = ?",
+            (user_id,),
+        )
+        await db.commit()
+        return inviter_id
