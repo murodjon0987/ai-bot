@@ -1,0 +1,341 @@
+{
+  "id": "moviy_osmon",
+  "nom": "Moviy osmon",
+  "kategoriya": "minimal",
+  "order": 8,
+  "ornament_style": "moviy_osmon",
+  "fonts": {
+    "title": "assets/fonts/NotoSerif.ttf",
+    "body": "assets/fonts/NotoSans.ttf"
+  },
+  "colors": {
+    "bg": "#CFE4F6",
+    "frame_outer": "#1D4ED8",
+    "frame_inner": "#FFFFFF",
+    "ornament": "#3B82F6",
+    "title": "#1E3A8A",
+    "names": "#0F172A",
+    "body": "#102A43",
+    "muted": "#334E68",
+    "qr_fg": "#102A43",
+    "qr_bg": "#FFFFFF"
+  },
+  "slots": {
+    "story": {
+      "title": {
+        "y": 0.11,
+        "h": 0.05,
+        "w": 0.76,
+        "min_font": 20,
+        "max_font": 34,
+        "max_lines": 2
+      },
+      "parents": {
+        "y": 0.17,
+        "h": 0.05,
+        "w": 0.76,
+        "min_font": 18,
+        "max_font": 28,
+        "max_lines": 2
+      },
+      "names": {
+        "y": 0.23,
+        "h": 0.15,
+        "w": 0.78,
+        "min_font": 34,
+        "max_font": 74,
+        "max_lines": 3
+      },
+      "invite_text": {
+        "y": 0.4,
+        "h": 0.17,
+        "w": 0.76,
+        "min_font": 20,
+        "max_font": 36,
+        "max_lines": 5
+      },
+      "date_block": {
+        "y": 0.59,
+        "h": 0.07,
+        "w": 0.76,
+        "min_font": 22,
+        "max_font": 38,
+        "max_lines": 2
+      },
+      "time_block": {
+        "y": 0.67,
+        "h": 0.05,
+        "w": 0.76,
+        "min_font": 20,
+        "max_font": 32,
+        "max_lines": 2
+      },
+      "venue": {
+        "y": 0.73,
+        "h": 0.05,
+        "w": 0.76,
+        "min_font": 22,
+        "max_font": 34,
+        "max_lines": 2
+      },
+      "address": {
+        "y": 0.78,
+        "h": 0.07,
+        "w": 0.76,
+        "min_font": 18,
+        "max_font": 28,
+        "max_lines": 3
+      },
+      "phone": {
+        "y": 0.86,
+        "h": 0.04,
+        "w": 0.54,
+        "min_font": 18,
+        "max_font": 26,
+        "max_lines": 2
+      },
+      "qr": {
+        "x": 0.72,
+        "y": 0.83,
+        "size": 0.16
+      }
+    },
+    "post": {
+      "title": {
+        "y": 0.09,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 18,
+        "max_font": 32,
+        "max_lines": 2
+      },
+      "parents": {
+        "y": 0.15,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 16,
+        "max_font": 26,
+        "max_lines": 2
+      },
+      "names": {
+        "y": 0.21,
+        "h": 0.16,
+        "w": 0.8,
+        "min_font": 32,
+        "max_font": 68,
+        "max_lines": 3
+      },
+      "invite_text": {
+        "y": 0.39,
+        "h": 0.19,
+        "w": 0.78,
+        "min_font": 18,
+        "max_font": 32,
+        "max_lines": 5
+      },
+      "date_block": {
+        "y": 0.6,
+        "h": 0.07,
+        "w": 0.78,
+        "min_font": 20,
+        "max_font": 34,
+        "max_lines": 2
+      },
+      "time_block": {
+        "y": 0.68,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 18,
+        "max_font": 28,
+        "max_lines": 2
+      },
+      "venue": {
+        "y": 0.74,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 20,
+        "max_font": 30,
+        "max_lines": 2
+      },
+      "address": {
+        "y": 0.79,
+        "h": 0.07,
+        "w": 0.76,
+        "min_font": 16,
+        "max_font": 25,
+        "max_lines": 3
+      },
+      "phone": {
+        "y": 0.87,
+        "h": 0.04,
+        "w": 0.54,
+        "min_font": 16,
+        "max_font": 24,
+        "max_lines": 2
+      },
+      "qr": {
+        "x": 0.73,
+        "y": 0.81,
+        "size": 0.16
+      }
+    },
+    "square": {
+      "title": {
+        "y": 0.09,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 18,
+        "max_font": 30,
+        "max_lines": 2
+      },
+      "parents": {
+        "y": 0.145,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 16,
+        "max_font": 24,
+        "max_lines": 2
+      },
+      "names": {
+        "y": 0.2,
+        "h": 0.16,
+        "w": 0.8,
+        "min_font": 28,
+        "max_font": 62,
+        "max_lines": 3
+      },
+      "invite_text": {
+        "y": 0.38,
+        "h": 0.2,
+        "w": 0.78,
+        "min_font": 17,
+        "max_font": 30,
+        "max_lines": 5
+      },
+      "date_block": {
+        "y": 0.6,
+        "h": 0.07,
+        "w": 0.78,
+        "min_font": 18,
+        "max_font": 30,
+        "max_lines": 2
+      },
+      "time_block": {
+        "y": 0.68,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 17,
+        "max_font": 26,
+        "max_lines": 2
+      },
+      "venue": {
+        "y": 0.74,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 18,
+        "max_font": 28,
+        "max_lines": 2
+      },
+      "address": {
+        "y": 0.79,
+        "h": 0.07,
+        "w": 0.7,
+        "min_font": 15,
+        "max_font": 23,
+        "max_lines": 3
+      },
+      "phone": {
+        "y": 0.87,
+        "h": 0.04,
+        "w": 0.54,
+        "min_font": 15,
+        "max_font": 22,
+        "max_lines": 2
+      },
+      "qr": {
+        "x": 0.74,
+        "y": 0.79,
+        "size": 0.16
+      }
+    },
+    "a5": {
+      "title": {
+        "y": 0.09,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 28,
+        "max_font": 50,
+        "max_lines": 2
+      },
+      "parents": {
+        "y": 0.15,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 24,
+        "max_font": 40,
+        "max_lines": 2
+      },
+      "names": {
+        "y": 0.21,
+        "h": 0.16,
+        "w": 0.8,
+        "min_font": 48,
+        "max_font": 108,
+        "max_lines": 3
+      },
+      "invite_text": {
+        "y": 0.39,
+        "h": 0.19,
+        "w": 0.78,
+        "min_font": 28,
+        "max_font": 52,
+        "max_lines": 5
+      },
+      "date_block": {
+        "y": 0.6,
+        "h": 0.07,
+        "w": 0.78,
+        "min_font": 30,
+        "max_font": 54,
+        "max_lines": 2
+      },
+      "time_block": {
+        "y": 0.68,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 28,
+        "max_font": 46,
+        "max_lines": 2
+      },
+      "venue": {
+        "y": 0.74,
+        "h": 0.05,
+        "w": 0.78,
+        "min_font": 30,
+        "max_font": 48,
+        "max_lines": 2
+      },
+      "address": {
+        "y": 0.79,
+        "h": 0.07,
+        "w": 0.72,
+        "min_font": 24,
+        "max_font": 40,
+        "max_lines": 3
+      },
+      "phone": {
+        "y": 0.87,
+        "h": 0.04,
+        "w": 0.54,
+        "min_font": 24,
+        "max_font": 38,
+        "max_lines": 2
+      },
+      "qr": {
+        "x": 0.73,
+        "y": 0.8,
+        "size": 0.16
+      }
+    }
+  }
+}

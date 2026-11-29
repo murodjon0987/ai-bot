@@ -7,6 +7,7 @@ from datetime import datetime, timezone, timedelta
 from urllib.parse import urlparse
 import qrcode
 from PIL import Image, ImageDraw, ImageFont
+from ornaments import ORNAMENT_DRAWERS
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
@@ -192,30 +193,6 @@ def contrast_ratio(fg_hex: str, bg_hex: str) -> float:
     return (lighter + 0.05) / (darker + 0.05)
 
 
-def _draw_ornament_klassik_oltin(canvas: Image.Image, colors: dict):
-    W, H = canvas.size
-    d = ImageDraw.Draw(canvas)
-    m1 = int(min(W, H) * 0.038)
-    m2 = int(min(W, H) * 0.052)
-    bw1 = max(3, int(min(W, H) * 0.004))
-    bw2 = max(2, int(min(W, H) * 0.002))
-    d.rectangle([(m1, m1), (W - m1, H - m1)], outline=colors["frame_outer"], width=bw1)
-    d.rectangle([(m2, m2), (W - m2, H - m2)], outline=colors["frame_inner"], width=bw2)
-
-    cs = int(min(W, H) * 0.065)
-    m3 = int(min(W, H) * 0.066)
-    for x, y, dx, dy in [(m3, m3, 1, 1), (W - m3, m3, -1, 1), (m3, H - m3, 1, -1), (W - m3, H - m3, -1, -1)]:
-        d.line([(x, y), (x + dx * cs, y)], fill=colors["ornament"], width=bw1)
-        d.line([(x, y), (x, y + dy * cs)], fill=colors["ornament"], width=bw1)
-        r = max(4, bw1 + 2)
-        d.ellipse([(x + dx * 16 - r, y + dy * 16 - r), (x + dx * 16 + r, y + dy * 16 + r)], fill=colors["ornament"])
-
-
-ORNAMENT_DRAWERS = {
-    "klassik_oltin": _draw_ornament_klassik_oltin,
-}
-
-
 def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, max_width: int) -> list[str]:
     lines: list[str] = []
     for paragraph in text.splitlines():
@@ -317,7 +294,7 @@ def _render_sync(
     colors = tpl["colors"]
     canvas = Image.new("RGB", (W, H), colors["bg"])
 
-    orn_fn = ORNAMENT_DRAWERS.get(tpl.get("ornament_style", ""), _draw_ornament_klassik_oltin)
+    orn_fn = ORNAMENT_DRAWERS.get(tpl.get("ornament_style", ""), ORNAMENT_DRAWERS["klassik_oltin"])
     orn_fn(canvas, colors)
 
     draw = ImageDraw.Draw(canvas)
