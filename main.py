@@ -18,7 +18,7 @@ from aiogram.types import (
 import config
 import database as db
 import photo_3x4
-from security import RateLimitMiddleware
+from security import RateLimitMiddleware, heavy_rate_limiter
 from states import UserStates
 from invite_handlers import register_invite_handlers
 from legacy_handlers import register_legacy_handlers
@@ -224,6 +224,12 @@ async def handle_3x4_back(message: types.Message, state: FSMContext):
 @dp.message(UserStates.waiting_for_3x4_photo, F.photo | F.document)
 async def handle_3x4_photo(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
+    if not heavy_rate_limiter.allow(user_id):
+        await message.answer(
+            "⏳ Juda tez rasm yuboryapsiz. Iltimos, 1 daqiqadan so'ng qayta urinib ko'ring.",
+            reply_markup=get_back_keyboard(),
+        )
+        return
     if user_id in processing_3x4_users:
         await message.answer("⏳ Oldingi rasmingiz hali ishlanmoqda, iltimos kuting...")
         return

@@ -26,7 +26,12 @@ class RateLimiter:
         return True
 
 
-rate_limiter = RateLimiter(config.RATE_LIMIT_PER_MIN)
+# Og'ir amallar (3x4 rasm va taklifnoma render) uchun daqiqasiga max 5 so'rov
+heavy_rate_limiter = RateLimiter(config.RATE_LIMIT_PER_MIN)
+# Oddiy menyu va FSM qadamlari uchun yumshoq anti-spam (daqiqasiga 25 so'rov)
+nav_rate_limiter = RateLimiter(max(25, config.RATE_LIMIT_PER_MIN * 5))
+
+NAV_EXEMPT_TEXTS = {"/start", "/cancel", "⬅️ Orqaga"}
 
 
 class RateLimitMiddleware(BaseMiddleware):
@@ -37,14 +42,17 @@ class RateLimitMiddleware(BaseMiddleware):
         data: Dict[str, Any],
     ) -> Any:
         user = data.get("event_from_user")
-        if user and not rate_limiter.allow(user.id):
+        if isinstance(event, Message) and event.text in NAV_EXEMPT_TEXTS:
+            return await handler(event, data)
+
+        if user and not nav_rate_limiter.allow(user.id):
             if isinstance(event, Message):
                 await event.answer(
-                    "⏳ Juda tez so'rov yuboryapsiz. Iltimos, 1 daqiqadan so'ng qayta urinib ko'ring."
+                    "⏳ Juda tez so'rov yuboryapsiz. Iltimos, birozdan so'ng qayta urinib ko'ring."
                 )
             elif isinstance(event, CallbackQuery):
                 await event.answer(
-                    "⏳ Juda tez bosyapsiz. 1 daqiqadan so'ng qayta urinib ko'ring.",
+                    "⏳ Juda tez bosyapsiz. Iltimos, birozdan so'ng qayta urinib ko'ring.",
                     show_alert=True,
                 )
             return None

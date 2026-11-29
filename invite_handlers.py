@@ -17,6 +17,7 @@ from aiogram.types import (
 import config
 import database as db
 import invite_engine
+from security import heavy_rate_limiter
 from states import InviteStates
 
 logger = logging.getLogger(__name__)
@@ -274,6 +275,14 @@ def register_invite_handlers(dp: Dispatcher, bot, temp_dir: str, main_kb_fn):
             reply_markup=_back_kb(),
         )
 
+    @dp.message(InviteStates.choosing_template, F.text == "⬅️ Orqaga")
+    async def step_template_back(message: types.Message, state: FSMContext):
+        await state.clear()
+        await message.answer(
+            "Boshlash uchun pastdagi tugmalardan birini tanlang 👇",
+            reply_markup=main_kb_fn(),
+        )
+
     @dp.message(InviteStates.entering_groom, F.text)
     async def step_groom(message: types.Message, state: FSMContext):
         if message.text == "⬅️ Orqaga":
@@ -375,8 +384,22 @@ def register_invite_handlers(dp: Dispatcher, bot, temp_dir: str, main_kb_fn):
         await state.set_state(InviteStates.choosing_size)
         await message.answer("O'lchamni tanlang:", reply_markup=_size_inline())
 
+    @dp.message(InviteStates.choosing_size, F.text == "⬅️ Orqaga")
+    async def step_size_back(message: types.Message, state: FSMContext):
+        await state.set_state(InviteStates.entering_phone)
+        await message.answer(
+            "7/7. Aloqa uchun telefon raqami (ixtiyoriy):",
+            reply_markup=_back_kb("O'tkazib yuborish"),
+        )
+
     @dp.callback_query(InviteStates.choosing_size, F.data.startswith("inv_size:"))
     async def cb_choose_size(callback: types.CallbackQuery, state: FSMContext):
+        if not heavy_rate_limiter.allow(callback.from_user.id):
+            await callback.answer(
+                "⏳ Juda tez so'rov yuboryapsiz. 1 daqiqadan so'ng qayta urinib ko'ring.",
+                show_alert=True,
+            )
+            return
         await callback.answer()
         size_type = callback.data.split(":")[1]
         user_id = callback.from_user.id
