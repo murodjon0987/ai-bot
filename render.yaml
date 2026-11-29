@@ -8,8 +8,26 @@ services:
       - key: BOT_TOKEN
         sync: false
       - key: BOT_USERNAME
-        value: xotira_ai_bot
-      - key: GEMINI_API_KEY
+        value: fotostudyo_bot
+      - key: USE_TEST_BOT
+        value: "false"
+      - key: ADMIN_IDS
         sync: false
+      - key: FEATURE_PAYMENTS
+        value: "false"
+      - key: FEATURE_LEGACY_AI
+        value: "false"
+      - key: DAILY_LIMIT_INVITE
+        value: "3"
+      - key: DAILY_LIMIT_3X4
+        value: "3"
+      - key: RATE_LIMIT_PER_MIN
+        value: "5"
+      - key: MAX_IMAGE_MB
+        value: "20"
+      - key: GLOBAL_DAILY_COST_CAP
+        value: "1000"
+      - key: FILE_TTL_SECONDS
+        value: "3600"
       - key: PORT
         value: 10000
