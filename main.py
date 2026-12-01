@@ -537,7 +537,7 @@ def build_referral_content(prof: dict) -> tuple[str, InlineKeyboardMarkup]:
 
 def build_profile_content(prof: dict) -> tuple[str, InlineKeyboardMarkup]:
     raw_phone = (prof.get("phone_number") or "").strip()
-    if raw_phone:
+    if raw_phone and raw_phone != "Biriktirilmagan":
         phone = raw_phone if raw_phone.startswith("+") else f"+{raw_phone}"
     else:
         phone = "Biriktirilmagan"
