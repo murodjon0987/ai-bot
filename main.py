@@ -846,6 +846,37 @@ async def handle_pro_or_portrait_photo(message: types.Message, state: FSMContext
         return
     await bot.download_file(tg_file.file_path, in_path)
 
+    limits = await db.get_daily_limits(user_id)
+    if limits["photo_3x4_left"] > 0:
+        await state.clear()
+        wait_msg = await message.answer("⏳ Rasmingiz tayyorlanmoqda...")
+        try:
+            if pro_kind == "doc":
+                await asyncio.wait_for(
+                    photo_3x4.process_pro_document_photo(in_path, out_path, doc_type=pro_style),
+                    timeout=180.0,
+                )
+                cap = f"✅ Tayyor! ({pro_style.upper()} — 300 dpi)"
+            else:
+                await asyncio.wait_for(
+                    photo_3x4.process_business_portrait(in_path, out_path, style=pro_style),
+                    timeout=180.0,
+                )
+                cap = "✅ Tayyor! AI Biznes Portret (1024×1280 px)"
+            await message.answer_document(document=FSInputFile(out_path, filename="pro_rasm.png"), caption=cap, reply_markup=get_main_keyboard())
+            await db.consume_3x4_limit(user_id)
+        except photo_3x4.PhotoValidationError as ve:
+            await message.answer(f"⚠️ {ve}", reply_markup=get_main_keyboard())
+        except Exception as e:
+            logger.exception(f"PRO processing error user_id={user_id}: {e}")
+            await message.answer("Kechirasiz, texnik xatolik yuz berdi.", reply_markup=get_main_keyboard())
+        finally:
+            try:
+                await wait_msg.delete()
+            except Exception:
+                pass
+        return
+
     pending_pro_jobs[user_id] = {
         "in_path": in_path,
         "out_path": out_path,
@@ -858,7 +889,7 @@ async def handle_pro_or_portrait_photo(message: types.Message, state: FSMContext
     await bot.send_invoice(
         chat_id=user_id,
         title=title,
-        description=f"{title} ({pro_style}) — To'lovdan so'ng rasmingiz darhol tayyorlanadi!",
+        description=f"{title} ({pro_style}) — Limitingiz tugagani uchun 10 ⭐ to'lovdan so'ng tayyorlanadi!",
         payload=f"pro:{user_id}:{pro_kind}:{pro_style}",
         provider_token="",
         currency="XTR",
