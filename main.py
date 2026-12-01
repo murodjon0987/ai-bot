@@ -64,26 +64,40 @@ def get_main_keyboard() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True)
 
 
-def get_contact_keyboard() -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text="📱 Telefon raqamni yuborish", request_contact=True)]],
-        resize_keyboard=True,
-        one_time_keyboard=True,
+REQUIRED_CHANNEL = "@my_shaxsiyolam"
+REQUIRED_CHANNEL_URL = "https://t.me/my_shaxsiyolam"
+
+
+def get_sub_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="📢 Kanalga obuna bo'lish", url=REQUIRED_CHANNEL_URL)],
+            [InlineKeyboardButton(text="✅ Obunani tekshirish", callback_data="check_sub")],
+        ]
     )
 
 
-async def ensure_phone_verified(message: types.Message, state: FSMContext) -> bool:
-    user = await db.get_user(message.from_user.id)
-    if not user or not user.get("phone_number"):
-        greeting = format_start_greeting(message.from_user.full_name, message.from_user.first_name)
-        await state.set_state(UserStates.waiting_for_phone)
-        await message.answer(
-            f"{greeting}\n"
-            "Botdan foydalanishni boshlash uchun quyidagi tugmani bosib, telefon raqamingizni tasdiqlang 👇",
-            reply_markup=get_contact_keyboard(),
-        )
+async def is_user_subscribed(user_id: int) -> bool:
+    try:
+        member = await bot.get_chat_member(REQUIRED_CHANNEL, user_id)
+        return member.status in ("member", "administrator", "creator")
+    except Exception as e:
+        logger.warning(f"Kanal obunasini tekshirishda xatolik ({REQUIRED_CHANNEL}): {e}")
         return False
-    return True
+
+
+async def ensure_phone_verified(message: types.Message, state: FSMContext) -> bool:
+    """Foydalanuvchi @my_shaxsiyolam kanaliga obuna bo'lganligini tekshiradi."""
+    if await is_user_subscribed(message.from_user.id):
+        return True
+    greeting = format_start_greeting(message.from_user.full_name, message.from_user.first_name)
+    await message.answer(
+        f"{greeting}\n"
+        "Botdan foydalanish uchun quyidagi kanalimizga obuna bo'ling va <b>«✅ Obunani tekshirish»</b> tugmasini bosing 👇",
+        reply_markup=get_sub_keyboard(),
+        parse_mode="HTML",
+    )
+    return False
 
 
 def get_back_keyboard() -> ReplyKeyboardMarkup:
@@ -133,14 +147,12 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
         ref_code = command.args.replace("ref_", "", 1).strip()
         await db.register_referral_on_start(user_id, ref_code)
 
-    if not user.get("phone_number"):
+    if not await is_user_subscribed(user_id):
         greeting = format_start_greeting(full_name, message.from_user.first_name)
-        await state.set_state(UserStates.waiting_for_phone)
         await message.answer(
             f"{greeting}\n"
-            "Tekin Foto Studiyaga xush kelibsiz! Ro'yxatdan o'tish va botga kirish uchun "
-            "quyidagi tugmani bosib telefon raqamingizni tasdiqlang 👇",
-            reply_markup=get_contact_keyboard(),
+            "Tekin Foto Studiyaga xush kelibsiz! Botdan foydalanish uchun quyidagi kanalga obuna bo'ling 👇",
+            reply_markup=get_sub_keyboard(),
         )
         return
 
@@ -194,11 +206,26 @@ async def handle_contact_verify(message: types.Message, state: FSMContext):
     )
 
 
-@dp.message(UserStates.waiting_for_phone)
-async def handle_waiting_phone_other(message: types.Message):
-    await message.answer(
-        "📱 Davom etish uchun pastdagi «📱 Telefon raqamni yuborish» tugmasini bosing 👇",
-        reply_markup=get_contact_keyboard(),
+@dp.callback_query(F.data == "check_sub")
+async def cb_check_sub(callback: types.CallbackQuery, state: FSMContext):
+    user_id = callback.from_user.id
+    if not await is_user_subscribed(user_id):
+        await callback.answer("❌ Hali obuna bo'lmadingiz! Avval kanalga kiring.", show_alert=True)
+        return
+    await state.clear()
+    await callback.answer("✅ Obuna tasdiqlandi!")
+    try:
+        await callback.message.delete()
+    except Exception:
+        pass
+    limits = await db.get_daily_limits(user_id)
+    greeting = format_start_greeting(callback.from_user.full_name, callback.from_user.first_name)
+    await callback.message.answer(
+        f"{greeting}\n"
+        "Tekin Foto Studiyaga xush kelibsiz!\n\n"
+        f"Bugungi tekin limitingiz: barcha xizmatlar uchun {limits['photo_3x4_left']} ta.\n"
+        "👇 Tanlang:",
+        reply_markup=get_main_keyboard(),
     )
 
 
