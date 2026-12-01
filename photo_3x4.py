@@ -48,6 +48,8 @@ def _get_rembg_session():
         opts = ort.SessionOptions()
         opts.inter_op_num_threads = 1
         opts.intra_op_num_threads = 1
+        opts.enable_mem_pattern = False
+        opts.enable_cpu_mem_arena = False
         _ORT_SESSION = ort.InferenceSession(
             _U2NETP_PATH,
             sess_options=opts,
@@ -140,8 +142,8 @@ def _validate_and_process_sync(
         raise PhotoValidationError("Rasmni o'qib bo'lmadi. Iltimos, boshqa rasm yuboring.")
 
     w, h = img.size
-    if max(w, h) > 1200:
-        scale = 1200 / max(w, h)
+    if max(w, h) > 800:
+        scale = 800 / max(w, h)
         img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
         w, h = img.size
 
@@ -529,8 +531,8 @@ def _process_pro_doc_sync(input_path: str, out_png_path: str, doc_type: str = "g
         raise PhotoValidationError("Rasmni o'qib bo'lmadi. Iltimos, boshqa rasm yuboring.")
 
     w, h = img.size
-    if max(w, h) > 1200:
-        scale = 1200 / max(w, h)
+    if max(w, h) > 800:
+        scale = 800 / max(w, h)
         img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
         w, h = img.size
 
@@ -596,8 +598,8 @@ def _process_business_portrait_sync(input_path: str, out_png_path: str, style: s
         raise PhotoValidationError("Rasmni o'qib bo'lmadi. Iltimos, boshqa rasm yuboring.")
 
     w, h = img.size
-    if max(w, h) > 1200:
-        scale = 1200 / max(w, h)
+    if max(w, h) > 800:
+        scale = 800 / max(w, h)
         img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
         w, h = img.size
 
