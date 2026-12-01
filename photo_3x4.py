@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import logging
 import math
 import os
@@ -249,6 +250,7 @@ def _validate_and_process_sync(
 
     sheet.save(sheet_png_path, "PNG", dpi=(300, 300))
     sheet.save(sheet_pdf_path, "PDF", resolution=300.0)
+    gc.collect()
 
     return {
         "single_size": single.size,
@@ -481,6 +483,7 @@ def _compose_suit_sync(
             sheet.paste(tile, (cx, ry))
     sheet.save(sheet_png_path, "PNG", dpi=(300, 300))
     sheet.save(sheet_pdf_path, "PDF", resolution=300.0)
+    gc.collect()
 
     return {
         "single_size": single.size,
