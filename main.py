@@ -149,8 +149,8 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
     text = (
         f"{greeting}\n"
         "Tekin Foto Studiyaga xush kelibsiz!\n\n"
-        "🪪 3x4 hujjat foto — rasm yuborasiz, oq/ko'k/sariq fonli tayyor 3x4 va 9 talik chop varag'i tayyor bo'ladi.\n\n"
-        f"Bugungi tekin limitingiz: 3x4 — {limits['photo_3x4_left']} ta.\n"
+        "🪪 3x4 hujjat foto, 🇺🇸 Hujjat Foto PRO (Green Card / Visa) va 👔 Biznes Portret — barchasi bitta botda!\n\n"
+        f"Bugungi tekin limitingiz: barcha xizmatlar uchun {limits['photo_3x4_left']} ta.\n"
         "👇 Tanlang:"
     )
     await message.answer(text, reply_markup=get_main_keyboard())
@@ -188,7 +188,7 @@ async def handle_contact_verify(message: types.Message, state: FSMContext):
     await message.answer(
         f"✅ Raqamingiz tasdiqlandi! {greeting}\n"
         "Tekin Foto Studiyaga xush kelibsiz!\n\n"
-        f"Bugungi tekin limitingiz: 3x4 — {limits['photo_3x4_left']} ta.\n"
+        f"Bugungi tekin limitingiz: barcha xizmatlar uchun {limits['photo_3x4_left']} ta.\n"
         "👇 Tanlang:",
         reply_markup=get_main_keyboard(),
     )
@@ -234,7 +234,7 @@ async def cmd_limit(message: types.Message, state: FSMContext):
         )
     else:
         text = (
-            f"Bugungi qolgan limit: 3x4 — {b} ta. "
+            f"Bugungi qolgan limit: barcha xizmatlar uchun {b} ta. "
             "Yangilanish: ertaga 00:00 (Toshkent). Ko'proq olish uchun 👥 Do'stlarni taklif qilish tugmasidan foydalaning."
         )
     await message.answer(text, reply_markup=get_main_keyboard())
