@@ -9,6 +9,8 @@ class UserStates(StatesGroup):
     choosing_suit_item = State()
     choosing_3x4_bg = State()
     waiting_for_3x4_photo = State()
+    waiting_for_pro_photo = State()
+    waiting_for_portrait_photo = State()
 
 class PaymentStates(StatesGroup):
     waiting_for_receipt = State()

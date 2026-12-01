@@ -57,7 +57,8 @@ ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 
 def get_main_keyboard() -> ReplyKeyboardMarkup:
     kb = [
-        [KeyboardButton(text="🪪 3x4 hujjat foto"), KeyboardButton(text="⭐ Balans to'ldirish")],
+        [KeyboardButton(text="🪪 3x4 hujjat foto"), KeyboardButton(text="🇺🇸 Hujjat Foto PRO")],
+        [KeyboardButton(text="👔 Biznes Portret"), KeyboardButton(text="⭐ Balans to'ldirish")],
         [KeyboardButton(text="👤 Profilim / Balans"), KeyboardButton(text="👥 Do'stlarni taklif qilish")],
     ]
     return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True)
@@ -738,10 +739,137 @@ async def cb_buy_stars(callback: types.CallbackQuery):
     )
 
 
+pending_pro_jobs: dict[int, dict] = {}
+
+
+@dp.message(F.text == "🇺🇸 Hujjat Foto PRO")
+async def btn_pro_doc(message: types.Message, state: FSMContext):
+    await state.clear()
+    if not await ensure_phone_verified(message, state):
+        return
+    ikb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="🇺🇸 Green Card (600×600 px) — 10 ⭐", callback_data="pro_doc:greencard")],
+            [InlineKeyboardButton(text="🇪🇺 Shengen / Visa (35×45 mm) — 10 ⭐", callback_data="pro_doc:visa")],
+        ]
+    )
+    await message.answer(
+        "🇺🇸 <b>Hujjat Foto PRO</b>\n\n"
+        "Kerakli hujjat formatini tanlang (har biri <b>10 ⭐</b> ≈ 2 500 so'm):",
+        reply_markup=ikb,
+        parse_mode="HTML",
+    )
+
+
+@dp.callback_query(F.data.startswith("pro_doc:"))
+async def cb_pro_doc_pick(callback: types.CallbackQuery, state: FSMContext):
+    doc_type = callback.data.split(":", 1)[1]
+    await state.set_state(UserStates.waiting_for_pro_photo)
+    await state.update_data(pro_kind="doc", pro_style=doc_type)
+    label = "🇺🇸 Green Card (600×600)" if doc_type == "greencard" else "🇪🇺 Shengen / Visa (35×45 mm)"
+    await callback.message.answer(
+        f"Tanlandi: <b>{label}</b>\n\nEndi yuzingiz aniq ko'rinadigan rasmingizni yuboring 👇",
+        reply_markup=get_back_keyboard(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@dp.message(F.text == "👔 Biznes Portret")
+async def btn_business_portrait(message: types.Message, state: FSMContext):
+    await state.clear()
+    if not await ensure_phone_verified(message, state):
+        return
+    ikb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="📸 Studiya (Qora-Kulrang) — 10 ⭐", callback_data="pro_port:studio")],
+            [InlineKeyboardButton(text="🏢 Zamonaviy Ofis (Ko'k) — 10 ⭐", callback_data="pro_port:office")],
+            [InlineKeyboardButton(text="☕ Iliq Studiya — 10 ⭐", callback_data="pro_port:warm")],
+        ]
+    )
+    await message.answer(
+        "👔 <b>AI Biznes Portret</b>\n\n"
+        "Oddiy selfingizni studiya chirog'ida olingan professional portretga aylantiramiz (<b>10 ⭐</b> ≈ 2 500 so'm).\n"
+        "Fon uslubini tanlang:",
+        reply_markup=ikb,
+        parse_mode="HTML",
+    )
+
+
+@dp.callback_query(F.data.startswith("pro_port:"))
+async def cb_pro_port_pick(callback: types.CallbackQuery, state: FSMContext):
+    style = callback.data.split(":", 1)[1]
+    await state.set_state(UserStates.waiting_for_portrait_photo)
+    await state.update_data(pro_kind="portrait", pro_style=style)
+    await callback.message.answer(
+        "Endi rasmingizni yuboring (yuzingiz aniq va yorug' bo'lsa natija juda chiroyli chiqadi) 👇",
+        reply_markup=get_back_keyboard(),
+    )
+    await callback.answer()
+
+
+@dp.message(UserStates.waiting_for_pro_photo, F.text == "⬅️ Orqaga")
+@dp.message(UserStates.waiting_for_portrait_photo, F.text == "⬅️ Orqaga")
+async def pro_back_to_menu(message: types.Message, state: FSMContext):
+    await state.clear()
+    await message.answer("Bosh menyu 👇", reply_markup=get_main_keyboard())
+
+
+@dp.message(UserStates.waiting_for_pro_photo, F.photo | F.document)
+@dp.message(UserStates.waiting_for_portrait_photo, F.photo | F.document)
+async def handle_pro_or_portrait_photo(message: types.Message, state: FSMContext):
+    user_id = message.from_user.id
+    if message.photo:
+        file_id = message.photo[-1].file_id
+        file_ext = ".jpg"
+    elif message.document:
+        doc = message.document
+        ext = os.path.splitext(doc.file_name or "")[1].lower()
+        if ext not in ALLOWED_IMAGE_EXTS:
+            await message.answer("Faqat JPEG, PNG, WebP yoki HEIC rasm yuboring.")
+            return
+        file_id = doc.file_id
+        file_ext = ext
+    else:
+        return
+
+    data = await state.get_data()
+    pro_kind = data.get("pro_kind", "doc")
+    pro_style = data.get("pro_style", "greencard")
+
+    ts = int(time.time() * 1000)
+    in_path = os.path.join(TEMP_DIR, f"in_pro_{user_id}_{ts}{file_ext}")
+    out_path = os.path.join(TEMP_DIR, f"out_pro_{user_id}_{ts}.png")
+    tg_file = await bot.get_file(file_id)
+    if (tg_file.file_size or 0) > MAX_FILE_BYTES:
+        await message.answer(f"❌ Fayl hajmi {config.MAX_IMAGE_MB} MB dan oshmasligi kerak.")
+        return
+    await bot.download_file(tg_file.file_path, in_path)
+
+    pending_pro_jobs[user_id] = {
+        "in_path": in_path,
+        "out_path": out_path,
+        "kind": pro_kind,
+        "style": pro_style,
+    }
+    await state.clear()
+
+    title = "Hujjat Foto PRO" if pro_kind == "doc" else "AI Biznes Portret"
+    await bot.send_invoice(
+        chat_id=user_id,
+        title=title,
+        description=f"{title} ({pro_style}) — To'lovdan so'ng rasmingiz darhol tayyorlanadi!",
+        payload=f"pro:{user_id}:{pro_kind}:{pro_style}",
+        provider_token="",
+        currency="XTR",
+        prices=[LabeledPrice(label=title, amount=10)],
+    )
+
+
 @dp.pre_checkout_query()
 async def handle_pre_checkout(pre_checkout_query: PreCheckoutQuery):
     payload = pre_checkout_query.invoice_payload or ""
-    if not payload.startswith("stars:"):
+    if not (payload.startswith("stars:") or payload.startswith("pro:")):
         await pre_checkout_query.answer(ok=False, error_message="Noto'g'ri to'lov ma'lumoti.")
         return
     await pre_checkout_query.answer(ok=True)
@@ -753,6 +881,39 @@ async def handle_successful_payment(message: types.Message):
     if sp.currency != "XTR":
         return
     parts = (sp.invoice_payload or "").split(":")
+    if len(parts) >= 4 and parts[0] == "pro":
+        user_id = message.from_user.id
+        job = pending_pro_jobs.pop(user_id, None)
+        if not job or not os.path.exists(job["in_path"]):
+            await message.answer("✅ To'lov qabul qilindi! Iltimos, rasmni qaytadan yuboring.", reply_markup=get_main_keyboard())
+            return
+        wait_msg = await message.answer("⏳ To'lov qabul qilindi! PRO rasmingiz tayyorlanmoqda...")
+        try:
+            if job["kind"] == "doc":
+                await asyncio.wait_for(
+                    photo_3x4.process_pro_document_photo(job["in_path"], job["out_path"], doc_type=job["style"]),
+                    timeout=180.0,
+                )
+                cap = f"✅ Tayyor! ({job['style'].upper()} — 300 dpi)"
+            else:
+                await asyncio.wait_for(
+                    photo_3x4.process_business_portrait(job["in_path"], job["out_path"], style=job["style"]),
+                    timeout=180.0,
+                )
+                cap = "✅ Tayyor! AI Biznes Portret (1024×1280 px)"
+            await message.answer_document(document=FSInputFile(job["out_path"], filename="pro_rasm.png"), caption=cap, reply_markup=get_main_keyboard())
+        except photo_3x4.PhotoValidationError as ve:
+            await message.answer(f"⚠️ {ve}", reply_markup=get_main_keyboard())
+        except Exception as e:
+            logger.exception(f"PRO processing error user_id={user_id}: {e}")
+            await message.answer("Kechirasiz, texnik xatolik yuz berdi.", reply_markup=get_main_keyboard())
+        finally:
+            try:
+                await wait_msg.delete()
+            except Exception:
+                pass
+        return
+
     if len(parts) < 3 or parts[0] != "stars":
         return
     pack_id = parts[2]

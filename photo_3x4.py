@@ -510,3 +510,139 @@ async def process_suit_3x4_photo(
         suit_id,
         bg_key,
     )
+
+
+def _process_pro_doc_sync(input_path: str, out_png_path: str, doc_type: str = "greencard") -> dict:
+    """Green Card (600x600 px) yoki Shengen/Visa (35x45 mm = 413x531 px) hujjat rasmini tayyorlaydi."""
+    try:
+        with Image.open(input_path) as raw_img:
+            fmt = (raw_img.format or "").upper()
+            if fmt not in ALLOWED_FORMATS:
+                raise PhotoValidationError("Faqat JPEG, PNG, WebP yoki HEIC formatidagi rasm yuboring.")
+            img = ImageOps.exif_transpose(raw_img).convert("RGB")
+    except PhotoValidationError:
+        raise
+    except Exception:
+        raise PhotoValidationError("Rasmni o'qib bo'lmadi. Iltimos, boshqa rasm yuboring.")
+
+    w, h = img.size
+    if max(w, h) > 1200:
+        scale = 1200 / max(w, h)
+        img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
+        w, h = img.size
+
+    cv_bgr = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+    faces = _detect_faces_yunet(cv_bgr, score_threshold=0.60)
+    if len(faces) == 0:
+        raise PhotoValidationError("Yuz aniqlanmadi. To'g'ri qaragan aniq rasm yuboring.")
+    if len(faces) > 1:
+        raise PhotoValidationError(f"Rasmda {len(faces)} ta odam bor. Faqat 1 kishi bo'lishi kerak.")
+
+    fx, fy, fw, fh = [max(0, int(v)) for v in faces[0][:4]]
+    fw = min(fw, w - fx)
+    fh = min(fh, h - fy)
+
+    cutout = _remove_bg_u2netp(img)
+    bg_canvas = Image.new("RGBA", (w, h), (255, 255, 255, 255))
+    bg_canvas.paste(cutout, (0, 0), cutout)
+    clean_rgb = bg_canvas.convert("RGB")
+
+    est_head_h = fh / 0.72
+    if doc_type == "greencard":
+        target_w, target_h = 600, 600
+        crop_h = int(round(est_head_h / 0.58))
+        crop_w = crop_h
+    else:
+        # Visa / Shengen 35x45 mm @ 300 dpi
+        target_w, target_h = 413, 531
+        crop_h = int(round(est_head_h / 0.70))
+        crop_w = int(round(crop_h * (413.0 / 531.0)))
+
+    if crop_w > w or crop_h > h:
+        lim = min(w / crop_w, h / crop_h)
+        crop_w = int(crop_w * lim)
+        crop_h = int(crop_h * lim)
+
+    left = max(0, min(int(round((fx + fw / 2.0) - crop_w / 2.0)), w - crop_w))
+    top = max(0, min(int(round(fy - crop_h * 0.16)), h - crop_h))
+
+    cropped = clean_rgb.crop((left, top, left + crop_w, top + crop_h))
+    final_img = cropped.resize((target_w, target_h), Image.Resampling.LANCZOS)
+    final_img.save(out_png_path, "PNG", dpi=(300, 300))
+    return {"size": (target_w, target_h), "doc_type": doc_type}
+
+
+async def process_pro_document_photo(input_path: str, out_png_path: str, doc_type: str = "greencard") -> dict:
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, _process_pro_doc_sync, input_path, out_png_path, doc_type)
+
+
+def _process_business_portrait_sync(input_path: str, out_png_path: str, style: str = "studio") -> dict:
+    """Oddiy rasmni studiya chirog'i va zamonaviy fon bilan Biznes Portretga aylantiradi."""
+    from PIL import ImageEnhance, ImageFilter
+
+    try:
+        with Image.open(input_path) as raw_img:
+            fmt = (raw_img.format or "").upper()
+            if fmt not in ALLOWED_FORMATS:
+                raise PhotoValidationError("Faqat JPEG, PNG, WebP yoki HEIC formatidagi rasm yuboring.")
+            img = ImageOps.exif_transpose(raw_img).convert("RGB")
+    except PhotoValidationError:
+        raise
+    except Exception:
+        raise PhotoValidationError("Rasmni o'qib bo'lmadi. Iltimos, boshqa rasm yuboring.")
+
+    w, h = img.size
+    if max(w, h) > 1200:
+        scale = 1200 / max(w, h)
+        img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
+        w, h = img.size
+
+    cv_bgr = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+    faces = _detect_faces_yunet(cv_bgr, score_threshold=0.60)
+    if len(faces) == 0:
+        raise PhotoValidationError("Yuz aniqlanmadi. Yuzingiz aniq ko'rinadigan rasm yuboring.")
+
+    fx, fy, fw, fh = [max(0, int(v)) for v in faces[0][:4]]
+
+    # 1. Fonni olib tashlash + studiya yorug'ligi va aniqlik
+    cutout = _remove_bg_u2netp(img)
+    fg_rgb = cutout.convert("RGB")
+    fg_rgb = ImageEnhance.Contrast(fg_rgb).enhance(1.10)
+    fg_rgb = ImageEnhance.Color(fg_rgb).enhance(1.06)
+    fg_rgb = ImageEnhance.Sharpness(fg_rgb).enhance(1.18)
+    cutout = Image.merge("RGBA", (*fg_rgb.split(), cutout.split()[3]))
+
+    # 2. Portret kesish (4:5 nisbat, 1024x1280)
+    est_head_h = fh / 0.72
+    crop_h = int(round(est_head_h / 0.36))
+    crop_w = int(round(crop_h * 0.8))
+    if crop_w > w or crop_h > h:
+        lim = min(w / crop_w, h / crop_h)
+        crop_w = int(crop_w * lim)
+        crop_h = int(crop_h * lim)
+    left = max(0, min(int(round((fx + fw / 2.0) - crop_w / 2.0)), w - crop_w))
+    top = max(0, min(int(round(fy - crop_h * 0.20)), h - crop_h))
+    fg_cropped = cutout.crop((left, top, left + crop_w, top + crop_h)).resize((1024, 1280), Image.Resampling.LANCZOS)
+
+    # 3. Studiya / Ofis radial gradient fon
+    palettes = {
+        "studio": ((58, 66, 82), (22, 26, 34)),
+        "office": ((74, 96, 122), (28, 38, 52)),
+        "warm": ((92, 76, 68), (34, 28, 26)),
+    }
+    c_in, c_out = palettes.get(style, palettes["studio"])
+    yy, xx = np.mgrid[0:1280, 0:1024]
+    dist = np.sqrt(((xx - 512) / 560.0) ** 2 + ((yy - 480) / 720.0) ** 2)
+    t = np.clip(dist, 0.0, 1.0)[..., None]
+    bg_arr = (np.array(c_in) * (1.0 - t) + np.array(c_out) * t).astype(np.uint8)
+    bg = Image.fromarray(bg_arr, mode="RGB").filter(ImageFilter.GaussianBlur(radius=12)).convert("RGBA")
+
+    bg.paste(fg_cropped, (0, 0), fg_cropped)
+    bg.convert("RGB").save(out_png_path, "PNG", dpi=(300, 300))
+    return {"size": (1024, 1280), "style": style}
+
+
+async def process_business_portrait(input_path: str, out_png_path: str, style: str = "studio") -> dict:
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, _process_business_portrait_sync, input_path, out_png_path, style)
