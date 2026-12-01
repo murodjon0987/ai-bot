@@ -663,9 +663,9 @@ async def cb_show_referral_info(callback: types.CallbackQuery, state: FSMContext
 
 
 STARS_PACKAGES = {
-    "pack_10": {"credits": 10, "stars": 15, "uzs": "~3 500 so'm", "title": "10 ta 3x4 rasm"},
-    "pack_30": {"credits": 30, "stars": 35, "uzs": "~8 000 so'm", "title": "30 ta 3x4 rasm"},
-    "pack_100": {"credits": 100, "stars": 100, "uzs": "~23 000 so'm", "title": "100 ta 3x4 rasm"},
+    "pack_10": {"credits": 10, "stars": 15, "uzs": "~3 800 so'm", "title": "10 ta 3x4 rasm"},
+    "pack_30": {"credits": 30, "stars": 35, "uzs": "~8 900 so'm", "title": "30 ta 3x4 rasm"},
+    "pack_100": {"credits": 100, "stars": 100, "uzs": "25 400 so'm", "title": "100 ta 3x4 rasm"},
 }
 
 
@@ -673,16 +673,16 @@ def build_stars_shop_content() -> tuple[str, InlineKeyboardMarkup]:
     text = (
         "⭐ <b>Telegram Stars orqali balans to'ldirish</b>\n\n"
         "Quyidagi paketlardan birini tanlang:\n"
-        "• <b>10 ta 3x4 rasm</b> — <b>15 ⭐</b> (~3 500 so'm)\n"
-        "• <b>30 ta 3x4 rasm</b> — <b>35 ⭐</b> (~8 000 so'm)\n"
-        "• <b>100 ta 3x4 rasm</b> — <b>100 ⭐</b> (~23 000 so'm)\n\n"
-        "💡 <i>1 ⭐ ≈ 230–250 so'm (Telegram kursi bo'yicha). To'lov Telegram ichida xavfsiz va avtomatik amalga oshiriladi.</i>"
+        "• <b>10 ta 3x4 rasm</b> — <b>15 ⭐</b> (~3 800 so'm)\n"
+        "• <b>30 ta 3x4 rasm</b> — <b>35 ⭐</b> (~8 900 so'm)\n"
+        "• <b>100 ta 3x4 rasm</b> — <b>100 ⭐</b> (25 400 so'm)\n\n"
+        "💡 <i>1 ⭐ ≈ 254 so'm (Telegram rasmiy narxi: 100 ⭐ = 25 399 so'm). To'lov Telegram ichida xavfsiz va avtomatik amalga oshiriladi.</i>"
     )
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="10 ta rasm — 15 ⭐ (~3 500 so'm)", callback_data="buy_stars:pack_10")],
-            [InlineKeyboardButton(text="30 ta rasm — 35 ⭐ (~8 000 so'm)", callback_data="buy_stars:pack_30")],
-            [InlineKeyboardButton(text="100 ta rasm — 100 ⭐ (~23 000 so'm)", callback_data="buy_stars:pack_100")],
+            [InlineKeyboardButton(text="10 ta rasm — 15 ⭐ (~3 800 so'm)", callback_data="buy_stars:pack_10")],
+            [InlineKeyboardButton(text="30 ta rasm — 35 ⭐ (~8 900 so'm)", callback_data="buy_stars:pack_30")],
+            [InlineKeyboardButton(text="100 ta rasm — 100 ⭐ (25 400 so'm)", callback_data="buy_stars:pack_100")],
         ]
     )
     return text, ikb
