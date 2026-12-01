@@ -1,3 +1,4 @@
+import functools
 import time
 from collections import defaultdict, deque
 from typing import Any, Awaitable, Callable, Dict
@@ -39,6 +40,7 @@ NAV_EXEMPT_TEXTS = {"/start", "/cancel", "⬅️ Orqaga", "❌ Bekor qilish"}
 
 def admin_only(handler: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
     """Faqat ADMIN_IDS ro'yxatidagi foydalanuvchilar uchun ruxsat beruvchi dekorator."""
+    @functools.wraps(handler)
     async def wrapper(event: TelegramObject, *args: Any, **kwargs: Any) -> Any:
         user = getattr(event, "from_user", None)
         if not user or user.id not in config.ADMIN_IDS:

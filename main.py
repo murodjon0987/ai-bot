@@ -222,6 +222,8 @@ async def cmd_privacy(message: types.Message):
 
 @dp.message(Command("limit"))
 async def cmd_limit(message: types.Message, state: FSMContext):
+    if not await ensure_phone_verified(message, state):
+        return
     limits = await db.get_daily_limits(message.from_user.id)
     b = limits["photo_3x4_left"]
     if b == 0:
@@ -384,6 +386,8 @@ async def handle_3x4_bg_pick(message: types.Message, state: FSMContext):
 
 @dp.message(F.text == "🪪 3x4 hujjat foto")
 async def btn_passport_3x4(message: types.Message, state: FSMContext):
+    if not await ensure_phone_verified(message, state):
+        return
     await _prompt_3x4_photo(message, state, message.from_user.id)
 
 
@@ -633,6 +637,8 @@ def build_profile_content(prof: dict) -> tuple[str, InlineKeyboardMarkup]:
 @dp.message(F.text.in_({"👤 Profilim / Balans", "👤 Profilim", "/profile", "/profil", "/balans", "/balance"}))
 async def btn_profile_balance(message: types.Message, state: FSMContext):
     await state.clear()
+    if not await ensure_phone_verified(message, state):
+        return
     prof = await db.get_user_profile(message.from_user.id)
     text, ikb = build_profile_content(prof)
     await message.answer(text, reply_markup=ikb, parse_mode="HTML")
@@ -641,6 +647,8 @@ async def btn_profile_balance(message: types.Message, state: FSMContext):
 @dp.message(F.text.in_({"👥 Do'stlarni taklif qilish", "🎁 Limit olish", "/referral", "/taklif", "/invite", "/share"}))
 async def btn_referral_info(message: types.Message, state: FSMContext):
     await state.clear()
+    if not await ensure_phone_verified(message, state):
+        return
     prof = await db.get_user_profile(message.from_user.id)
     text, ikb = build_referral_content(prof)
     await message.answer(text, reply_markup=ikb, parse_mode="HTML", disable_web_page_preview=True)
@@ -683,6 +691,8 @@ def build_stars_shop_content() -> tuple[str, InlineKeyboardMarkup]:
 @dp.message(F.text.in_({"⭐ Balans to'ldirish", "/stars", "/buy"}))
 async def btn_stars_shop(message: types.Message, state: FSMContext):
     await state.clear()
+    if not await ensure_phone_verified(message, state):
+        return
     text, ikb = build_stars_shop_content()
     await message.answer(text, reply_markup=ikb, parse_mode="HTML")
 
