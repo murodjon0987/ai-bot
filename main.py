@@ -683,6 +683,7 @@ def build_stars_shop_content() -> tuple[str, InlineKeyboardMarkup]:
             [InlineKeyboardButton(text="10 ta rasm — 15 ⭐ (~3 800 so'm)", callback_data="buy_stars:pack_10")],
             [InlineKeyboardButton(text="30 ta rasm — 35 ⭐ (~8 900 so'm)", callback_data="buy_stars:pack_30")],
             [InlineKeyboardButton(text="100 ta rasm — 100 ⭐ (25 400 so'm)", callback_data="buy_stars:pack_100")],
+            [InlineKeyboardButton(text="❓ Stars qanday olinadi?", callback_data="stars_how_to")],
         ]
     )
     return text, ikb
@@ -701,6 +702,19 @@ async def btn_stars_shop(message: types.Message, state: FSMContext):
 async def cb_open_stars_shop(callback: types.CallbackQuery):
     text, ikb = build_stars_shop_content()
     await callback.message.answer(text, reply_markup=ikb, parse_mode="HTML")
+    await callback.answer()
+
+
+@dp.callback_query(F.data == "stars_how_to")
+async def cb_stars_how_to(callback: types.CallbackQuery):
+    text = (
+        "❓ <b>Telegram Stars qanday sotib olinadi?</b>\n\n"
+        "1️⃣ Yuqoridan kerakli paketni bosing.\n"
+        "2️⃣ Agar hisobingizda Stars bo'lmasa, Telegram o'zi <b>«Buy Stars»</b> oynasini ochadi.\n"
+        "3️⃣ O'sha yerdan karta (Visa / Mastercard / Google Pay / Apple Pay) orqali 10 soniyada sotib olib to'laysiz.\n\n"
+        "🎁 <i>Bepul yo'li:</i> <b>«👥 Do'stlarni taklif qilish»</b> tugmasi orqali do'stingizni chaqirsangiz, har bir do'st uchun <b>+2 ta bepul 3x4</b> olasiz!"
+    )
+    await callback.message.answer(text, parse_mode="HTML")
     await callback.answer()
 
 
