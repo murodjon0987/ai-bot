@@ -17,13 +17,9 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-_REMBG_SESSION = None
+_ORT_SESSION = None
 _YUNET_PATH = os.path.join(os.path.dirname(__file__), "assets", "face_detection_yunet_2023mar.onnx")
-
-# rembg u2netp modelini repodagi assets/models/ papkadan yuklash uchun
-_MODELS_DIR = os.path.join(os.path.dirname(__file__), "assets", "models")
-if os.path.isdir(_MODELS_DIR):
-    os.environ["U2NET_HOME"] = _MODELS_DIR
+_U2NETP_PATH = os.path.join(os.path.dirname(__file__), "assets", "models", "u2netp.onnx")
 
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "HEIF", "HEIC"}
 
@@ -43,11 +39,50 @@ class SuitRejectedError(PhotoValidationError):
 
 
 def _get_rembg_session():
-    global _REMBG_SESSION
-    if _REMBG_SESSION is None:
-        from rembg import new_session
-        _REMBG_SESSION = new_session("u2netp")
-    return _REMBG_SESSION
+    global _ORT_SESSION
+    if _ORT_SESSION is None:
+        if not os.path.exists(_U2NETP_PATH):
+            raise RuntimeError(f"Fon olib tashlash modeli topilmadi: {_U2NETP_PATH}")
+        import onnxruntime as ort
+        opts = ort.SessionOptions()
+        opts.inter_op_num_threads = 1
+        opts.intra_op_num_threads = 1
+        _ORT_SESSION = ort.InferenceSession(
+            _U2NETP_PATH,
+            sess_options=opts,
+            providers=["CPUExecutionProvider"],
+        )
+    return _ORT_SESSION
+
+
+def _remove_bg_u2netp(img: Image.Image) -> Image.Image:
+    """rembg kutubxonasiz to'g'ridan-to'g'ri onnxruntime orqali fonni olib tashlaydi (kam RAM)."""
+    session = _get_rembg_session()
+    im = img.convert("RGB").resize((320, 320), Image.Resampling.LANCZOS)
+    im_ary = np.asarray(im, dtype=np.float32)
+    max_val = float(np.max(im_ary))
+    if max_val > 1e-6:
+        im_ary = im_ary / max_val
+
+    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+    im_ary = (im_ary - mean) / std
+    inp = np.expand_dims(im_ary.transpose((2, 0, 1)), 0).astype(np.float32)
+
+    input_name = session.get_inputs()[0].name
+    ort_outs = session.run(None, {input_name: inp})
+    pred = ort_outs[0][:, 0, :, :]
+    ma = float(np.max(pred))
+    mi = float(np.min(pred))
+    pred = (pred - mi) / max(ma - mi, 1e-6)
+    pred = np.squeeze(pred)
+
+    mask = Image.fromarray((np.clip(pred, 0.0, 1.0) * 255.0).astype(np.uint8), mode="L")
+    mask = mask.resize(img.size, Image.Resampling.LANCZOS)
+
+    cutout = img.convert("RGBA")
+    cutout.putalpha(mask)
+    return cutout
 
 
 def _detect_faces_yunet(bgr_img: np.ndarray, score_threshold: float = 0.72):
@@ -186,10 +221,8 @@ def _validate_and_process_sync(
                 "Bosh yon tomonga burilgan. Kameraga to'g'ri qarab tushilgan rasm yuboring."
             )
 
-    # 3. Lokal fon olib tashlash (rembg) — yuz piksellari o'zgarmaydi!
-    from rembg import remove
-    session = _get_rembg_session()
-    cutout = remove(img, session=session).convert("RGBA")
+    # 3. Lokal fon olib tashlash (onnxruntime u2netp) — yuz piksellari o'zgarmaydi!
+    cutout = _remove_bg_u2netp(img)
     _, bg_rgb = BG_COLORS.get(bg_key, BG_COLORS["white"])
     bg_canvas = Image.new("RGBA", (w, h), (*bg_rgb, 255))
     bg_canvas.paste(cutout, (0, 0), cutout)
@@ -297,7 +330,6 @@ def _compose_suit_sync(
     bg_key: str = "white",
 ) -> dict:
     from PIL import ImageEnhance, ImageFilter
-    from rembg import remove
 
     # 1. Asosiy tekshiruvlar (yuz, o'lcham, yorug'lik, loyqalik)
     try:
@@ -354,19 +386,8 @@ def _compose_suit_sync(
     if fx < w * 0.06 or (fx + fw) > w * 0.94 or (fy + fh) > h * 0.85:
         raise SuitRejectedError("Bu rasmda kostyum tabiiy chiqmaydi. Oddiy 3x4 qilish yoki boshqa rasm yuboring.")
 
-    # 2. Bosh + bo'yin segmentatsiyasi (alpha matting)
-    session = _get_rembg_session()
-    try:
-        cutout = remove(
-            img,
-            session=session,
-            alpha_matting=True,
-            alpha_matting_foreground_threshold=240,
-            alpha_matting_background_threshold=10,
-            alpha_matting_erode_size=6,
-        ).convert("RGBA")
-    except Exception:
-        cutout = remove(img, session=session).convert("RGBA")
+    # 2. Bosh + bo'yin segmentatsiyasi
+    cutout = _remove_bg_u2netp(img)
 
     # Bo'yin ostida yetarli segmentatsiya borligini tekshirish
     alpha_arr = np.array(cutout.split()[3])

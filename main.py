@@ -16,11 +16,6 @@ from aiogram.types import (
     ReplyKeyboardMarkup,
 )
 
-# rembg modeli assets/models dan yuklanishi uchun
-_MODELS_DIR = os.path.join(os.path.dirname(__file__), "assets", "models")
-if os.path.isdir(_MODELS_DIR):
-    os.environ["U2NET_HOME"] = _MODELS_DIR
-
 import config
 import database as db
 import photo_3x4
@@ -680,12 +675,12 @@ async def _warmup_models():
 
 
 async def main():
+    await start_web_server()
     await db.init_db()
     await sync_bot_metadata()
     asyncio.create_task(cleanup_expired_temp_files())
-    logger.info("Rembg model warmup boshlanmoqda...")
+    logger.info("U2netp ONNX model warmup boshlanmoqda...")
     await _warmup_models()
-    await start_web_server()
     mode = "TEST" if config.USE_TEST_BOT else "PROD"
     logger.info(f"[{mode}] Bot @{config.BOT_USERNAME} polling rejimida ishga tushdi!")
     await dp.start_polling(bot, skip_updates=True)
