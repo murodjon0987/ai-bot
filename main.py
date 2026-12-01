@@ -21,7 +21,6 @@ import database as db
 import photo_3x4
 from security import RateLimitMiddleware, heavy_rate_limiter
 from states import UserStates
-from invite_handlers import register_invite_handlers
 from legacy_handlers import register_legacy_handlers
 
 if not config.BOT_TOKEN:
@@ -51,7 +50,7 @@ ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 
 def get_main_keyboard() -> ReplyKeyboardMarkup:
     kb = [
-        [KeyboardButton(text="💌 To'y taklifnomasi"), KeyboardButton(text="🪪 3x4 hujjat foto")],
+        [KeyboardButton(text="🪪 3x4 hujjat foto")],
         [KeyboardButton(text="👤 Profilim / Balans"), KeyboardButton(text="👥 Do'stlarni taklif qilish")],
     ]
     return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True)
@@ -143,10 +142,9 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
     greeting = format_start_greeting(full_name, message.from_user.first_name)
     text = (
         f"{greeting}\n"
-        "Tekin Foto Studiyaga xush kelibsiz. Men ikki ishni tekin va tez bajaraman:\n\n"
-        "💌 To'y taklifnomasi — ism, sana, manzil yozasiz, taklifnoma tayyor\n"
-        "🪪 3x4 hujjat foto — rasm yuborasiz, oq fonli chop varag'i tayyor\n\n"
-        f"Bugungi tekin limitingiz: taklifnoma {limits['invite_left']} ta, 3x4 {limits['photo_3x4_left']} ta.\n"
+        "Tekin Foto Studiyaga xush kelibsiz!\n\n"
+        "🪪 3x4 hujjat foto — rasm yuborasiz, oq/ko'k/sariq fonli tayyor 3x4 va 9 talik chop varag'i tayyor bo'ladi.\n\n"
+        f"Bugungi tekin limitingiz: 3x4 — {limits['photo_3x4_left']} ta.\n"
         "👇 Tanlang:"
     )
     await message.answer(text, reply_markup=get_main_keyboard())
@@ -184,7 +182,7 @@ async def handle_contact_verify(message: types.Message, state: FSMContext):
     await message.answer(
         f"✅ Raqamingiz tasdiqlandi! {greeting}\n"
         "Tekin Foto Studiyaga xush kelibsiz!\n\n"
-        f"Bugungi tekin limitingiz: taklifnoma {limits['invite_left']} ta, 3x4 {limits['photo_3x4_left']} ta.\n"
+        f"Bugungi tekin limitingiz: 3x4 — {limits['photo_3x4_left']} ta.\n"
         "👇 Tanlang:",
         reply_markup=get_main_keyboard(),
     )
@@ -201,7 +199,7 @@ async def handle_waiting_phone_other(message: types.Message):
 @dp.message(Command("help"))
 async def cmd_help(message: types.Message):
     await message.answer(
-        "Taklifnoma yaratish uchun 💌 tugmasini, 3x4 foto uchun 🪪 tugmasini bosing. "
+        "3x4 hujjat foto tayyorlash uchun 🪪 tugmasini bosing. "
         "Bekor qilish: /cancel. Limit: /limit. Maxfiylik: /privacy.",
         reply_markup=get_main_keyboard(),
     )
@@ -222,16 +220,15 @@ async def cmd_limit(message: types.Message, state: FSMContext):
     if not await ensure_phone_verified(message, state):
         return
     limits = await db.get_daily_limits(message.from_user.id)
-    a = limits["invite_left"]
     b = limits["photo_3x4_left"]
-    if a == 0 and b == 0:
+    if b == 0:
         text = (
             "Bugungi tekin limit tugadi. Ertaga yana ishlaydi. "
             "Hoziroq ko'proq olish uchun 👥 Do'stlarni taklif qilish tugmasidan foydalaning."
         )
     else:
         text = (
-            f"Bugungi qolgan limit: taklifnoma {a}, 3x4 {b}. "
+            f"Bugungi qolgan limit: 3x4 — {b} ta. "
             "Yangilanish: ertaga 00:00 (Toshkent). Ko'proq olish uchun 👥 Do'stlarni taklif qilish tugmasidan foydalaning."
         )
     await message.answer(text, reply_markup=get_main_keyboard())
@@ -250,7 +247,6 @@ async def cmd_stats(message: types.Message):
     text = (
         f"📊 Statistika ({stats['date_uz']}, Toshkent):\n\n"
         f"👥 Jami foydalanuvchilar: {stats['total_users']}\n"
-        f"💌 Bugungi taklifnomalar: {stats['invite_today']}\n"
         f"🪪 Bugungi 3x4 rasmlar: {stats['photo_3x4_today']}\n"
         f"📈 Global kunlik limit: {stats['global_used_today']} / {stats['global_cap']}\n"
         f"🎁 Tasdiqlangan referral bonuslar: {stats['total_ref_rewards']}{warn}"
@@ -522,7 +518,7 @@ def build_referral_content(prof: dict) -> tuple[str, InlineKeyboardMarkup]:
     bot_user = (config.BOT_USERNAME or "fotostudyo_bot").lstrip("@")
     ref_link = f"https://t.me/{bot_user}?start=ref_{prof['ref_code']}"
     share_text = (
-        "📸 Tekin Foto Studiya botida to'y taklifnomasi va 3x4 rasmlarni bepul tayyorlang!\n\n"
+        "📸 Tekin Foto Studiya botida 3x4 hujjat rasmlarni tez va bepul tayyorlang!\n\n"
         f"👉 Boshlash uchun havola: {ref_link}"
     )
     share_url = f"https://t.me/share/url?url={urllib.parse.quote(ref_link)}&text={urllib.parse.quote(share_text)}"
@@ -555,9 +551,7 @@ def build_profile_content(prof: dict) -> tuple[str, InlineKeyboardMarkup]:
         "👤 <b>Sizning profilingiz:</b>\n\n"
         f"🆔 <b>ID:</b> <code>{prof['user_id']}</code>\n"
         f"📱 <b>Telefon:</b> <code>{phone}</code>\n"
-        f"⚡ <b>Mavjud balansingiz:</b> <b>{prof['total_balance']} ta rasm</b>\n"
-        f"   ├ 💌 Taklifnoma: <b>{prof['invite_left']} ta</b>\n"
-        f"   └ 🪪 3x4 foto: <b>{prof['photo_3x4_left']} ta</b>\n"
+        f"⚡ <b>Mavjud balansingiz:</b> <b>{prof['photo_3x4_left']} ta 3x4 rasm</b>\n"
         f"🖼 <b>Ishlov berilgan jami rasmlar:</b> <b>{prof['total_processed']} ta</b>\n"
         f"👥 <b>Taklif qilgan do'stlaringiz:</b> <b>{prof['referred_friends']} ta</b>\n\n"
         "💳 <i>Balansni to'ldirish uchun <b>«👥 Do'stlarni taklif qilish»</b> tugmasidan foydalaning.</i>"
@@ -597,9 +591,6 @@ async def cb_show_referral_info(callback: types.CallbackQuery, state: FSMContext
     await callback.message.answer(text, reply_markup=ikb, parse_mode="HTML", disable_web_page_preview=True)
     await callback.answer()
 
-
-# Taklifnoma dvigateli handlerlari
-register_invite_handlers(dp, bot, TEMP_DIR, get_main_keyboard)
 
 # Eski bo'limlar faqat feature flag yoqilganda ulanadi
 if config.FEATURE_PAYMENTS or config.FEATURE_LEGACY_AI:

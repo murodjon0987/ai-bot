@@ -374,7 +374,7 @@ async def get_user_profile(user_id: int) -> dict:
         "phone_number": phone,
         "invite_left": limits["invite_left"],
         "photo_3x4_left": limits["photo_3x4_left"],
-        "total_balance": limits["invite_left"] + limits["photo_3x4_left"],
+        "total_balance": limits["photo_3x4_left"],
         "total_processed": total_processed,
         "referred_friends": ref_count,
         "ref_code": ref_code,
