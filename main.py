@@ -175,7 +175,6 @@ async def handle_contact_verify(message: types.Message, state: FSMContext):
     if contact.user_id and contact.user_id != user_id:
         await message.answer(
             "⚠️ Iltimos, faqat o'zingizning telefon raqamingizni tugma orqali yuboring!",
-            reply_markup=get_contact_keyboard(),
         )
         return
 
