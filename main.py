@@ -747,15 +747,18 @@ async def btn_pro_doc(message: types.Message, state: FSMContext):
     await state.clear()
     if not await ensure_phone_verified(message, state):
         return
+    limits = await db.get_daily_limits(message.from_user.id)
+    has_limit = limits["photo_3x4_left"] > 0
+    suffix = "" if has_limit else " — 10 ⭐"
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="🇺🇸 Green Card (600×600 px) — 10 ⭐", callback_data="pro_doc:greencard")],
-            [InlineKeyboardButton(text="🇪🇺 Shengen / Visa (35×45 mm) — 10 ⭐", callback_data="pro_doc:visa")],
+            [InlineKeyboardButton(text=f"🇺🇸 Green Card (600×600 px){suffix}", callback_data="pro_doc:greencard")],
+            [InlineKeyboardButton(text=f"🇪🇺 Shengen / Visa (35×45 mm){suffix}", callback_data="pro_doc:visa")],
         ]
     )
+    price_note = f" (qolgan limit: <b>{limits['photo_3x4_left']} ta</b>)" if has_limit else " (har biri <b>10 ⭐</b> ≈ 2 500 so'm)"
     await message.answer(
-        "🇺🇸 <b>Hujjat Foto PRO</b>\n\n"
-        "Kerakli hujjat formatini tanlang (har biri <b>10 ⭐</b> ≈ 2 500 so'm):",
+        f"🇺🇸 <b>Hujjat Foto PRO</b>\n\nKerakli hujjat formatini tanlang{price_note}:",
         reply_markup=ikb,
         parse_mode="HTML",
     )
@@ -780,16 +783,20 @@ async def btn_business_portrait(message: types.Message, state: FSMContext):
     await state.clear()
     if not await ensure_phone_verified(message, state):
         return
+    limits = await db.get_daily_limits(message.from_user.id)
+    has_limit = limits["photo_3x4_left"] > 0
+    suffix = "" if has_limit else " — 10 ⭐"
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="📸 Studiya (Qora-Kulrang) — 10 ⭐", callback_data="pro_port:studio")],
-            [InlineKeyboardButton(text="🏢 Zamonaviy Ofis (Ko'k) — 10 ⭐", callback_data="pro_port:office")],
-            [InlineKeyboardButton(text="☕ Iliq Studiya — 10 ⭐", callback_data="pro_port:warm")],
+            [InlineKeyboardButton(text=f"📸 Studiya (Qora-Kulrang){suffix}", callback_data="pro_port:studio")],
+            [InlineKeyboardButton(text=f"🏢 Zamonaviy Ofis (Ko'k){suffix}", callback_data="pro_port:office")],
+            [InlineKeyboardButton(text=f"☕ Iliq Studiya{suffix}", callback_data="pro_port:warm")],
         ]
     )
+    price_note = f" (qolgan limit: <b>{limits['photo_3x4_left']} ta</b>)" if has_limit else " (<b>10 ⭐</b> ≈ 2 500 so'm)"
     await message.answer(
-        "👔 <b>AI Biznes Portret</b>\n\n"
-        "Oddiy selfingizni studiya chirog'ida olingan professional portretga aylantiramiz (<b>10 ⭐</b> ≈ 2 500 so'm).\n"
+        f"👔 <b>AI Biznes Portret</b>\n\n"
+        f"Oddiy selfingizni studiya chirog'ida olingan professional portretga aylantiramiz{price_note}.\n"
         "Fon uslubini tanlang:",
         reply_markup=ikb,
         parse_mode="HTML",
