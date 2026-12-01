@@ -574,6 +574,7 @@ def _process_pro_doc_sync(input_path: str, out_png_path: str, doc_type: str = "g
     cropped = clean_rgb.crop((left, top, left + crop_w, top + crop_h))
     final_img = cropped.resize((target_w, target_h), Image.Resampling.LANCZOS)
     final_img.save(out_png_path, "PNG", dpi=(300, 300))
+    gc.collect()
     return {"size": (target_w, target_h), "doc_type": doc_type}
 
 
@@ -630,21 +631,22 @@ def _process_business_portrait_sync(input_path: str, out_png_path: str, style: s
     top = max(0, min(int(round(fy - crop_h * 0.20)), h - crop_h))
     fg_cropped = cutout.crop((left, top, left + crop_w, top + crop_h)).resize((1024, 1280), Image.Resampling.LANCZOS)
 
-    # 3. Studiya / Ofis radial gradient fon
+    # 3. Studiya / Ofis radial gradient fon (kichik o'lchamda hisoblab kattalashtirish — kam RAM)
     palettes = {
         "studio": ((58, 66, 82), (22, 26, 34)),
         "office": ((74, 96, 122), (28, 38, 52)),
         "warm": ((92, 76, 68), (34, 28, 26)),
     }
     c_in, c_out = palettes.get(style, palettes["studio"])
-    yy, xx = np.mgrid[0:1280, 0:1024]
-    dist = np.sqrt(((xx - 512) / 560.0) ** 2 + ((yy - 480) / 720.0) ** 2)
+    yy, xx = np.mgrid[0:320, 0:256]
+    dist = np.sqrt(((xx - 128) / 140.0) ** 2 + ((yy - 120) / 180.0) ** 2)
     t = np.clip(dist, 0.0, 1.0)[..., None]
     bg_arr = (np.array(c_in) * (1.0 - t) + np.array(c_out) * t).astype(np.uint8)
-    bg = Image.fromarray(bg_arr, mode="RGB").filter(ImageFilter.GaussianBlur(radius=12)).convert("RGBA")
+    bg = Image.fromarray(bg_arr, mode="RGB").resize((1024, 1280), Image.Resampling.BILINEAR).convert("RGBA")
 
     bg.paste(fg_cropped, (0, 0), fg_cropped)
     bg.convert("RGB").save(out_png_path, "PNG", dpi=(300, 300))
+    gc.collect()
     return {"size": (1024, 1280), "style": style}
 
 
