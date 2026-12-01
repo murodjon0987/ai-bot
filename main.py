@@ -601,6 +601,12 @@ async def handle_3x4_photo(message: types.Message, state: FSMContext):
             )
     finally:
         processing_3x4_users.discard(user_id)
+        for p in (input_path, single_png, sheet_png, sheet_pdf):
+            try:
+                if os.path.exists(p):
+                    os.remove(p)
+            except Exception:
+                pass
 
 
 @dp.message(UserStates.waiting_for_3x4_photo)
