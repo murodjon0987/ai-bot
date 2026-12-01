@@ -132,6 +132,16 @@ async def init_db():
             )
         """)
 
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS stars_payments (
+                charge_id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                stars_amount INTEGER NOT NULL,
+                credits_added INTEGER NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
         await db.commit()
 
 async def get_or_create_user(user_id: int, username: str = None, full_name: str = None, referrer_id: int = None):
@@ -687,3 +697,27 @@ async def save_suit_consent(user_id: int):
             (user_id,),
         )
         await db.commit()
+
+
+async def credit_stars_payment(user_id: int, charge_id: str, stars_amount: int, credits_added: int) -> bool:
+    """Telegram Stars to'lovini idempotent tarzda bazaga yozadi va 3x4 balansni oshiradi."""
+    if credits_added <= 0 or stars_amount <= 0 or not charge_id:
+        return False
+    date_uz = today_tashkent()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "INSERT OR IGNORE INTO stars_payments (charge_id, user_id, stars_amount, credits_added) VALUES (?, ?, ?, ?)",
+            (charge_id, user_id, stars_amount, credits_added),
+        )
+        if cur.rowcount == 0:
+            return False
+        await db.execute(
+            "INSERT OR IGNORE INTO usage_daily (user_id, date_uz) VALUES (?, ?)",
+            (user_id, date_uz),
+        )
+        await db.execute(
+            "UPDATE usage_daily SET bonus_3x4 = bonus_3x4 + ? WHERE user_id = ? AND date_uz = ?",
+            (credits_added, user_id, date_uz),
+        )
+        await db.commit()
+        return True

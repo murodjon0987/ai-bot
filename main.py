@@ -14,6 +14,8 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     InputMediaDocument,
     KeyboardButton,
+    LabeledPrice,
+    PreCheckoutQuery,
     ReplyKeyboardMarkup,
 )
 
@@ -55,7 +57,7 @@ ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 
 def get_main_keyboard() -> ReplyKeyboardMarkup:
     kb = [
-        [KeyboardButton(text="🪪 3x4 hujjat foto")],
+        [KeyboardButton(text="🪪 3x4 hujjat foto"), KeyboardButton(text="⭐ Balans to'ldirish")],
         [KeyboardButton(text="👤 Profilim / Balans"), KeyboardButton(text="👥 Do'stlarni taklif qilish")],
     ]
     return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True)
@@ -553,6 +555,7 @@ def build_profile_content(prof: dict) -> tuple[str, InlineKeyboardMarkup]:
     )
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
+            [InlineKeyboardButton(text="⭐ Balans to'ldirish (Stars)", callback_data="open_stars_shop")],
             [InlineKeyboardButton(text="👥 Do'stlarni taklif qilish", callback_data="show_referral_info")],
         ]
     )
@@ -581,6 +584,106 @@ async def cb_show_referral_info(callback: types.CallbackQuery, state: FSMContext
     text, ikb = build_referral_content(prof)
     await callback.message.answer(text, reply_markup=ikb, parse_mode="HTML", disable_web_page_preview=True)
     await callback.answer()
+
+
+STARS_PACKAGES = {
+    "pack_10": {"credits": 10, "stars": 15, "uzs": "~3 500 so'm", "title": "10 ta 3x4 rasm"},
+    "pack_30": {"credits": 30, "stars": 35, "uzs": "~8 000 so'm", "title": "30 ta 3x4 rasm"},
+    "pack_100": {"credits": 100, "stars": 100, "uzs": "~23 000 so'm", "title": "100 ta 3x4 rasm"},
+}
+
+
+def build_stars_shop_content() -> tuple[str, InlineKeyboardMarkup]:
+    text = (
+        "⭐ <b>Telegram Stars orqali balans to'ldirish</b>\n\n"
+        "Quyidagi paketlardan birini tanlang:\n"
+        "• <b>10 ta 3x4 rasm</b> — <b>15 ⭐</b> (~3 500 so'm)\n"
+        "• <b>30 ta 3x4 rasm</b> — <b>35 ⭐</b> (~8 000 so'm)\n"
+        "• <b>100 ta 3x4 rasm</b> — <b>100 ⭐</b> (~23 000 so'm)\n\n"
+        "💡 <i>1 ⭐ ≈ 230–250 so'm (Telegram kursi bo'yicha). To'lov Telegram ichida xavfsiz va avtomatik amalga oshiriladi.</i>"
+    )
+    ikb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="10 ta rasm — 15 ⭐ (~3 500 so'm)", callback_data="buy_stars:pack_10")],
+            [InlineKeyboardButton(text="30 ta rasm — 35 ⭐ (~8 000 so'm)", callback_data="buy_stars:pack_30")],
+            [InlineKeyboardButton(text="100 ta rasm — 100 ⭐ (~23 000 so'm)", callback_data="buy_stars:pack_100")],
+        ]
+    )
+    return text, ikb
+
+
+@dp.message(F.text.in_({"⭐ Balans to'ldirish", "/stars", "/buy"}))
+async def btn_stars_shop(message: types.Message, state: FSMContext):
+    await state.clear()
+    text, ikb = build_stars_shop_content()
+    await message.answer(text, reply_markup=ikb, parse_mode="HTML")
+
+
+@dp.callback_query(F.data == "open_stars_shop")
+async def cb_open_stars_shop(callback: types.CallbackQuery):
+    text, ikb = build_stars_shop_content()
+    await callback.message.answer(text, reply_markup=ikb, parse_mode="HTML")
+    await callback.answer()
+
+
+@dp.callback_query(F.data.startswith("buy_stars:"))
+async def cb_buy_stars(callback: types.CallbackQuery):
+    pack_id = callback.data.split(":", 1)[1]
+    pack = STARS_PACKAGES.get(pack_id)
+    if not pack:
+        await callback.answer("Paket topilmadi.", show_alert=True)
+        return
+    await callback.answer()
+    payload = f"stars:{callback.from_user.id}:{pack_id}:{int(time.time())}"
+    await bot.send_invoice(
+        chat_id=callback.from_user.id,
+        title=pack["title"],
+        description=f"{pack['title']} ({pack['uzs']}) — Tekin Foto Studiya 3x4 balansi",
+        payload=payload,
+        provider_token="",
+        currency="XTR",
+        prices=[LabeledPrice(label=pack["title"], amount=pack["stars"])],
+    )
+
+
+@dp.pre_checkout_query()
+async def handle_pre_checkout(pre_checkout_query: PreCheckoutQuery):
+    payload = pre_checkout_query.invoice_payload or ""
+    if not payload.startswith("stars:"):
+        await pre_checkout_query.answer(ok=False, error_message="Noto'g'ri to'lov ma'lumoti.")
+        return
+    await pre_checkout_query.answer(ok=True)
+
+
+@dp.message(F.successful_payment)
+async def handle_successful_payment(message: types.Message):
+    sp = message.successful_payment
+    if sp.currency != "XTR":
+        return
+    parts = (sp.invoice_payload or "").split(":")
+    if len(parts) < 3 or parts[0] != "stars":
+        return
+    pack_id = parts[2]
+    pack = STARS_PACKAGES.get(pack_id)
+    if not pack:
+        return
+    credited = await db.credit_stars_payment(
+        user_id=message.from_user.id,
+        charge_id=sp.telegram_payment_charge_id,
+        stars_amount=sp.total_amount,
+        credits_added=pack["credits"],
+    )
+    if credited:
+        await message.answer(
+            f"✅ To'lov muvaffaqiyatli qabul qilindi! Balansingizga <b>+{pack['credits']} ta 3x4 rasm</b> qo'shildi.",
+            reply_markup=get_main_keyboard(),
+            parse_mode="HTML",
+        )
+    else:
+        await message.answer(
+            "ℹ️ Bu to'lov allaqachon hisobga olingan.",
+            reply_markup=get_main_keyboard(),
+        )
 
 
 # Eski bo'limlar faqat feature flag yoqilganda ulanadi
