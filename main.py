@@ -19,7 +19,7 @@ from aiogram.types import (
 import config
 import database as db
 import photo_3x4
-from security import RateLimitMiddleware, heavy_rate_limiter
+from security import RateLimitMiddleware, admin_only, heavy_rate_limiter
 from states import UserStates
 from legacy_handlers import register_legacy_handlers
 
@@ -29,6 +29,10 @@ if not config.BOT_TOKEN:
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler(os.path.join(os.path.dirname(__file__), "bot.log"), encoding="utf-8"),
+    ],
 )
 logger = logging.getLogger(__name__)
 
@@ -231,9 +235,8 @@ async def cmd_limit(message: types.Message, state: FSMContext):
 
 
 @dp.message(Command("stats"))
+@admin_only
 async def cmd_stats(message: types.Message):
-    if not is_admin(message.from_user.id):
-        return
     stats = await db.get_v2_stats()
     warn = ""
     if stats["cap_reached"]:
@@ -490,11 +493,11 @@ async def handle_3x4_photo(message: types.Message, state: FSMContext):
         logger.exception(f"3x4 processing error user_id={user_id}: {e}")
         try:
             await status_msg.edit_text(
-                f"Kechirasiz, xatolik yuz berdi ({type(e).__name__}). Limitingiz yechilmadi, qayta urinib ko'ring."
+                "Kechirasiz, texnik xatolik yuz berdi. Limitingiz yechilmadi, iltimos birozdan so'ng qayta urinib ko'ring."
             )
         except Exception:
             await message.answer(
-                f"Kechirasiz, xatolik yuz berdi ({type(e).__name__}). Limitingiz yechilmadi, qayta urinib ko'ring."
+                "Kechirasiz, texnik xatolik yuz berdi. Limitingiz yechilmadi, iltimos birozdan so'ng qayta urinib ko'ring."
             )
     finally:
         processing_3x4_users.discard(user_id)
@@ -594,6 +597,12 @@ async def fallback_message(message: types.Message, state: FSMContext):
         "Boshlash uchun pastdagi tugmalardan birini tanlang 👇",
         reply_markup=get_main_keyboard(),
     )
+
+
+@dp.errors()
+async def global_error_handler(event: types.ErrorEvent):
+    logger.exception(f"Kutilmagan xatolik: {event.exception}")
+    return True
 
 
 async def cleanup_expired_temp_files():
