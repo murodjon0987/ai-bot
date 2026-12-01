@@ -12,6 +12,7 @@ from aiogram.types import (
     FSInputFile,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    InputMediaDocument,
     KeyboardButton,
     ReplyKeyboardMarkup,
 )
@@ -430,19 +431,16 @@ async def handle_3x4_photo(message: types.Message, state: FSMContext):
                 "Rasmiy hujjat talablari idora bo'yicha farq qiladi, topshiriladigan joyni tekshiring."
             )
 
-        # Natijani yuborish (avval barchasi yuboriladi, keyin limit yechiladi)
-        await message.answer_document(
-            document=FSInputFile(single_png, filename="3x4_rasm.png"),
-            caption="🪪 3x4 hujjat foto (354×472 px, 300 dpi)",
-        )
-        await message.answer_photo(
-            photo=FSInputFile(sheet_png),
-            caption="📄 9 talik 10×15 sm varaq (PNG)",
-        )
-        await message.answer_document(
-            document=FSInputFile(sheet_pdf, filename="3x4_10x15_chop.pdf"),
-            caption=final_caption,
-            reply_markup=get_3x4_retry_keyboard(),
+        # Natijani bitta xabarda (media_group) yuborish
+        await message.answer_media_group(
+            media=[
+                InputMediaDocument(media=FSInputFile(single_png, filename="3x4_rasm.png")),
+                InputMediaDocument(media=FSInputFile(sheet_png, filename="3x4_9talik_varaq.png")),
+                InputMediaDocument(
+                    media=FSInputFile(sheet_pdf, filename="3x4_10x15_chop.pdf"),
+                    caption=f"🪪 3x4 hujjat foto (354×472 px, 300 dpi) + 9 talik 10×15 sm varaq\n\n{final_caption}",
+                ),
+            ]
         )
 
         # Faqat muvaffaqiyatli yuborilgandan keyin limit yechiladi
