@@ -256,6 +256,74 @@ async def cmd_stats(message: types.Message):
     await message.answer(text)
 
 
+def _admin_panel_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="📊 Umumiy statistika", callback_data="adm:stats")],
+            [InlineKeyboardButton(text="👥 Oxirgi foydalanuvchilar", callback_data="adm:users")],
+            [InlineKeyboardButton(text="⭐ Stars to'lovlar", callback_data="adm:payments")],
+        ]
+    )
+
+
+@dp.message(Command("admin"))
+@admin_only
+async def cmd_admin(message: types.Message):
+    await message.answer(
+        "🔐 <b>Shaxsiy Admin Panel</b>\nKerakli bo'limni tanlang:",
+        reply_markup=_admin_panel_kb(),
+        parse_mode="HTML",
+    )
+
+
+@dp.callback_query(F.data == "adm:stats")
+@admin_only
+async def cb_admin_stats(callback: types.CallbackQuery):
+    stats = await db.get_v2_stats()
+    pay = await db.get_recent_stars_payments(limit=1)
+    text = (
+        f"📊 <b>Statistika ({stats['date_uz']})</b>\n\n"
+        f"👥 Jami foydalanuvchilar: <b>{stats['total_users']}</b>\n"
+        f"🪪 Bugungi 3x4 rasmlar: <b>{stats['photo_3x4_today']}</b>\n"
+        f"⭐ Jami tushgan Stars: <b>{pay['total_stars']} ⭐</b> ({pay['total_count']} ta to'lov)\n"
+        f"🎁 Referral bonuslar: <b>{stats['total_ref_rewards']}</b>"
+    )
+    await callback.message.edit_text(text, reply_markup=_admin_panel_kb(), parse_mode="HTML")
+    await callback.answer()
+
+
+@dp.callback_query(F.data == "adm:users")
+@admin_only
+async def cb_admin_users(callback: types.CallbackQuery):
+    users = await db.get_recent_users(limit=15)
+    if not users:
+        text = "👥 Hozircha foydalanuvchilar yo'q."
+    else:
+        lines = ["👥 <b>Oxirgi 15 ta ro'yxatdan o'tganlar:</b>\n"]
+        for i, u in enumerate(users, 1):
+            uname = f"@{u['username']}" if u["username"] else u["full_name"] or str(u["user_id"])
+            lines.append(f"{i}. <code>{u['user_id']}</code> | {uname} | {u['phone_number']} | {u['created_at']}")
+        text = "\n".join(lines)
+    await callback.message.edit_text(text, reply_markup=_admin_panel_kb(), parse_mode="HTML")
+    await callback.answer()
+
+
+@dp.callback_query(F.data == "adm:payments")
+@admin_only
+async def cb_admin_payments(callback: types.CallbackQuery):
+    pay = await db.get_recent_stars_payments(limit=15)
+    if not pay["items"]:
+        text = "⭐ Hozircha Stars to'lovlari yo'q."
+    else:
+        lines = [f"⭐ <b>Jami: {pay['total_stars']} ⭐ ({pay['total_count']} ta to'lov)</b>\n"]
+        for i, p in enumerate(pay["items"], 1):
+            uname = f"@{p['username']}" if p["username"] else p["full_name"] or str(p["user_id"])
+            lines.append(f"{i}. {uname} (<code>{p['user_id']}</code>) — <b>{p['stars_amount']} ⭐</b> (+{p['credits_added']} rasm) | {p['created_at']}")
+        text = "\n".join(lines)
+    await callback.message.edit_text(text, reply_markup=_admin_panel_kb(), parse_mode="HTML")
+    await callback.answer()
+
+
 async def _prompt_3x4_photo(target_message: types.Message, state: FSMContext, user_id: int):
     if await db.is_global_cap_reached():
         await state.clear()

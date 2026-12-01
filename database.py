@@ -721,3 +721,56 @@ async def credit_stars_payment(user_id: int, charge_id: str, stars_amount: int, 
         )
         await db.commit()
         return True
+
+
+async def get_recent_users(limit: int = 15) -> list[dict]:
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT user_id, username, full_name, phone_number, created_at FROM users ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ) as cur:
+            rows = await cur.fetchall()
+    return [
+        {
+            "user_id": r[0],
+            "username": r[1] or "",
+            "full_name": r[2] or "",
+            "phone_number": r[3] or "yo'q",
+            "created_at": str(r[4] or "")[:16],
+        }
+        for r in rows
+    ]
+
+
+async def get_recent_stars_payments(limit: int = 15) -> dict:
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT COALESCE(SUM(stars_amount), 0), COUNT(*) FROM stars_payments"
+        ) as cur:
+            tot = await cur.fetchone()
+        async with db.execute(
+            """
+            SELECT p.user_id, u.full_name, u.username, p.stars_amount, p.credits_added, p.created_at
+            FROM stars_payments p
+            LEFT JOIN users u ON u.user_id = p.user_id
+            ORDER BY p.created_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ) as cur:
+            rows = await cur.fetchall()
+    return {
+        "total_stars": tot[0] if tot else 0,
+        "total_count": tot[1] if tot else 0,
+        "items": [
+            {
+                "user_id": r[0],
+                "full_name": r[1] or "",
+                "username": r[2] or "",
+                "stars_amount": r[3],
+                "credits_added": r[4],
+                "created_at": str(r[5] or "")[:16],
+            }
+            for r in rows
+        ],
+    }
